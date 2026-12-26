@@ -21,6 +21,30 @@ public static class OutputNamer
         return directory;
     }
 
+    /// <summary>Réglages : dossier choisi par l'utilisateur, sinon le dossier par défaut.</summary>
+    public static string VideoOutputDirectory(string? overrideDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(overrideDirectory))
+        {
+            return DefaultVideoOutputDirectory();
+        }
+
+        Directory.CreateDirectory(overrideDirectory);
+        return overrideDirectory;
+    }
+
+    /// <summary>Réglages : dossier choisi par l'utilisateur, sinon le dossier par défaut.</summary>
+    public static string AudioOutputDirectory(string? overrideDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(overrideDirectory))
+        {
+            return DefaultAudioOutputDirectory();
+        }
+
+        Directory.CreateDirectory(overrideDirectory);
+        return overrideDirectory;
+    }
+
     /// <summary>Ajoute « (2) », « (3) »... si le nom existe déjà ; n'écrase jamais.</summary>
     public static string AvailablePath(string baseName, string extension, string directory)
     {

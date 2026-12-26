@@ -64,8 +64,10 @@
                             <Run Text=" utilise FFmpeg, sous licence LGPL 2.1 ou ultérieure."/>
                         </TextBlock>
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="Lire la licence" Style="{DynamicResource FcSecondaryButton}" Margin="0,0,10,0"/>
-                            <Button Content="Code source de FFmpeg" Style="{DynamicResource FcSecondaryButton}"/>
+                            <Button Content="Lire la licence" Style="{DynamicResource FcSecondaryButton}" Margin="0,0,10,0"
+                                    Command="{Binding OpenLicenseCommand}"/>
+                            <Button Content="Code source de FFmpeg" Style="{DynamicResource FcSecondaryButton}"
+                                    Command="{Binding OpenFFmpegSourceCommand}"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>

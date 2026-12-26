@@ -4,20 +4,22 @@ using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FauconConvert.App.Services;
 using FauconConvert.Core.Engine;
 using FauconConvert.Core.Models;
 using FauconConvert.Core.Queue;
+using FauconConvert.Core.Storage;
 using Microsoft.Win32;
 
 namespace FauconConvert.App.ViewModels;
 
-public partial class CompressViewModel : ObservableObject
+public partial class CompressViewModel : ObservableObject, IHasActiveWork, IShortcutHandler
 {
     private static readonly string[] AcceptedExtensions =
         [".mov", ".mp4", ".m4v", ".mkv", ".avi", ".webm", ".flv", ".wmv", ".3gp", ".mpg", ".mpeg", ".ts"];
 
     private readonly FFprobeService _ffprobe = new();
-    private readonly JobQueue _queue = new(new CommandBuilder(new EncoderDetector()));
+    private readonly JobQueue _queue;
 
     private CompressionPreset _sharedPreset = new();
 
@@ -32,7 +34,19 @@ public partial class CompressViewModel : ObservableObject
     [ObservableProperty]
     private string targetMegabytesText = "500";
 
+    public CompressViewModel()
+    {
+        var settings = SettingsStore.Load();
+        _queue = new JobQueue(
+            new CommandBuilder(new EncoderDetector(preferHardwareAcceleration: settings.UseHardwareAcceleration)),
+            settings.MaxConcurrentConversions,
+            settings.VideoOutputDirectory,
+            settings.AudioOutputDirectory);
+    }
+
     public bool HasJobs => Jobs.Count > 0;
+
+    public bool HasActiveWork => Jobs.Any(j => j.IsActive);
 
     public CompressionPreset SharedPreset
     {
@@ -189,6 +203,7 @@ public partial class CompressViewModel : ObservableObject
         {
             var capturedState = state;
             Application.Current?.Dispatcher.Invoke(() => jobViewModel.State = capturedState);
+            PostJobActions.Handle(HistoryOperationKind.Compress, jobViewModel.Source, "Compression", capturedState);
         }
     }
 
@@ -224,6 +239,18 @@ public partial class CompressViewModel : ObservableObject
         if (!string.IsNullOrEmpty(path))
         {
             Process.Start("explorer.exe", $"/select,\"{path}\"");
+        }
+    }
+
+    void IShortcutHandler.AddFiles() => ChooseVideos();
+
+    void IShortcutHandler.RunPrimaryAction() => CompressAll();
+
+    void IShortcutHandler.StopActiveWork()
+    {
+        foreach (var jobViewModel in Jobs.Where(j => j.IsActive))
+        {
+            CancelJob(jobViewModel);
         }
     }
 }

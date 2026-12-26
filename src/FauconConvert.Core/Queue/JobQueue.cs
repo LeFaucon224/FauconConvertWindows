@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using FauconConvert.Core.Engine;
+using FauconConvert.Core.Engine.Win32;
 using FauconConvert.Core.Models;
 using FauconConvert.Core.Storage;
 
@@ -13,7 +14,11 @@ namespace FauconConvert.Core.Queue;
 /// l'ordinateur a au moins 8 cœurs ; réglable de 1 à 4. RG7 : l'échec d'une
 /// vidéo n'arrête pas les autres, chaque tâche a son propre processus et son
 /// propre résultat.</summary>
-public sealed class JobQueue(CommandBuilder commandBuilder, int? maxConcurrent = null) : IDisposable
+public sealed class JobQueue(
+    CommandBuilder commandBuilder,
+    int? maxConcurrent = null,
+    string? videoOutputDirectory = null,
+    string? audioOutputDirectory = null) : IDisposable
 {
     private const int MaxAllowedConcurrency = 4;
 
@@ -24,6 +29,7 @@ public sealed class JobQueue(CommandBuilder commandBuilder, int? maxConcurrent =
     private readonly ConcurrentDictionary<Guid, FFmpegRunner> _runners = new();
     private readonly ConcurrentDictionary<Guid, ChannelWriter<ConversionState>> _writers = new();
     private readonly ConcurrentDictionary<Guid, double> _lastProgress = new();
+    private int _activeJobCount;
 
     /// <summary>RG6 : 1 par défaut, 2 si l'ordinateur a au moins 8 cœurs.</summary>
     public static int DefaultConcurrency() => Environment.ProcessorCount >= 8 ? 2 : 1;
@@ -35,6 +41,11 @@ public sealed class JobQueue(CommandBuilder commandBuilder, int? maxConcurrent =
         yield return new ConversionState.Waiting();
 
         await _semaphore.WaitAsync(cancellationToken);
+        if (Interlocked.Increment(ref _activeJobCount) == 1)
+        {
+            PowerManagement.PreventSleep();
+        }
+
         try
         {
             var channel = Channel.CreateUnbounded<ConversionState>(new UnboundedChannelOptions { SingleReader = true });
@@ -59,6 +70,13 @@ public sealed class JobQueue(CommandBuilder commandBuilder, int? maxConcurrent =
             _writers.TryRemove(job.Id, out _);
             _lastProgress.TryRemove(job.Id, out _);
             _semaphore.Release();
+
+            // RG8 : laisser l'ordinateur se mettre en veille de nouveau une
+            // fois la dernière conversion en cours terminée.
+            if (Interlocked.Decrement(ref _activeJobCount) == 0)
+            {
+                PowerManagement.AllowSleep();
+            }
         }
     }
 
@@ -105,8 +123,8 @@ public sealed class JobQueue(CommandBuilder commandBuilder, int? maxConcurrent =
         CancellationToken cancellationToken)
     {
         var outputDirectory = job.Operation is ConversionOperation.ExtractAudio
-            ? OutputNamer.DefaultAudioOutputDirectory()
-            : OutputNamer.DefaultVideoOutputDirectory();
+            ? OutputNamer.AudioOutputDirectory(audioOutputDirectory)
+            : OutputNamer.VideoOutputDirectory(videoOutputDirectory);
         var finalPath = OutputNamer.AvailablePath(
             job.Operation.BaseName(job.Source), job.Operation.FileExtension(job.Source), outputDirectory);
         var tempPath = OutputNamer.TemporaryPath(finalPath);
@@ -115,6 +133,23 @@ public sealed class JobQueue(CommandBuilder commandBuilder, int? maxConcurrent =
         {
             writer.TryWrite(new ConversionState.Failed(
                 "Il manque de la place sur le disque. Libérez de la place ou changez de dossier."));
+            writer.Complete();
+            return;
+        }
+
+        var estimatedOutputSize = job.Operation switch
+        {
+            ConversionOperation.Compress compress => CompressionEstimator.EstimatedOutputSize(job.Source, compress.Preset),
+            ConversionOperation.Trim trim => (long)(job.Source.FileSize *
+                (trim.Preset.Range.End - trim.Preset.Range.Start) / Math.Max(job.Source.Duration, 1)),
+            _ => job.Source.FileSize,
+        };
+
+        if (FatLimitChecker.ExceedsFatLimit(outputDirectory, estimatedOutputSize))
+        {
+            writer.TryWrite(new ConversionState.Failed(
+                "Ce fichier dépassera 4 Go : le disque est en FAT32, qui ne l'accepte pas. " +
+                "Choisissez un disque en NTFS ou exFAT, ou réduisez la taille visée."));
             writer.Complete();
             return;
         }

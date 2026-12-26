@@ -4,7 +4,9 @@ using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FauconConvert.App.Services;
 using FauconConvert.Core.Engine;
+using FauconConvert.Core.Engine.Win32;
 using FauconConvert.Core.Models;
 using FauconConvert.Core.Storage;
 using Microsoft.Win32;
@@ -14,15 +16,21 @@ namespace FauconConvert.App.ViewModels;
 /// <summary>Fusionner plusieurs vidéos. Ne passe pas par ConversionOperation
 /// / JobQueue (prévus pour une seule source à la fois) : orchestre
 /// directement CommandBuilder et un FFmpegRunner dédié.</summary>
-public partial class MergeViewModel : ObservableObject
+public partial class MergeViewModel : ObservableObject, IHasActiveWork, IShortcutHandler
 {
     private static readonly string[] AcceptedExtensions =
         [".mov", ".mp4", ".m4v", ".mkv", ".avi", ".webm", ".flv", ".wmv", ".3gp", ".mpg", ".mpeg", ".ts"];
 
     private readonly FFprobeService _ffprobe = new();
-    private readonly CommandBuilder _commandBuilder = new(new EncoderDetector());
+    private readonly CommandBuilder _commandBuilder;
+    private readonly AppSettings _settings = SettingsStore.Load();
     private FFmpegRunner? _runner;
     private CancellationTokenSource? _cancellationSource;
+
+    public MergeViewModel()
+    {
+        _commandBuilder = new CommandBuilder(new EncoderDetector(preferHardwareAcceleration: _settings.UseHardwareAcceleration));
+    }
 
     private MergePreset _sharedPreset = new();
 
@@ -120,6 +128,8 @@ public partial class MergeViewModel : ObservableObject
     };
 
     public bool IsBusy => ConversionState?.IsActive == true;
+
+    public bool HasActiveWork => IsBusy;
 
     public string? CompletedPath => ConversionState is ConversionState.Completed completed ? completed.OutputPath : null;
 
@@ -228,14 +238,28 @@ public partial class MergeViewModel : ObservableObject
         ErrorMessage = null;
         ConversionState = new ConversionState.Waiting();
 
-        var outputDirectory = OutputNamer.DefaultVideoOutputDirectory();
+        var outputDirectory = OutputNamer.VideoOutputDirectory(_settings.VideoOutputDirectory);
         var finalPath = OutputNamer.AvailablePath(OutputName, Format.FileExtension(), outputDirectory);
         var tempPath = OutputNamer.TemporaryPath(finalPath);
         var concatListPath = Path.Combine(Path.GetTempPath(), $"faucon-merge-{Guid.NewGuid():N}.txt");
 
         var sources = Sources.ToList();
+        var sizeBefore = sources.Sum(s => s.FileSize);
+        var operationLabel = $"Fusion de {sources.Count} vidéos";
+
+        if (FatLimitChecker.ExceedsFatLimit(outputDirectory, sizeBefore))
+        {
+            ConversionState = new ConversionState.Failed(
+                "Ce fichier dépassera 4 Go : le disque est en FAT32, qui ne l'accepte pas. " +
+                "Choisissez un disque en NTFS ou exFAT.");
+            PostJobActions.Handle(
+                HistoryOperationKind.Merge, Path.GetFileName(finalPath), finalPath, sizeBefore, operationLabel, ConversionState!);
+            return;
+        }
+
         _cancellationSource = new CancellationTokenSource();
         _runner = new FFmpegRunner();
+        PowerManagement.PreventSleep();
 
         try
         {
@@ -277,6 +301,9 @@ public partial class MergeViewModel : ObservableObject
             _runner = null;
             _cancellationSource.Dispose();
             _cancellationSource = null;
+            PowerManagement.AllowSleep();
+            PostJobActions.Handle(
+                HistoryOperationKind.Merge, Path.GetFileName(finalPath), finalPath, sizeBefore, operationLabel, ConversionState!);
         }
     }
 
@@ -306,4 +333,10 @@ public partial class MergeViewModel : ObservableObject
             Process.Start("explorer.exe", $"/select,\"{path}\"");
         }
     }
+
+    void IShortcutHandler.AddFiles() => ChooseVideos();
+
+    void IShortcutHandler.RunPrimaryAction() => _ = MergeAsync();
+
+    void IShortcutHandler.StopActiveWork() => Cancel();
 }

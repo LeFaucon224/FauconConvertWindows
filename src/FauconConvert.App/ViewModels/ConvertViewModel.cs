@@ -4,23 +4,25 @@ using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FauconConvert.App.Services;
 using FauconConvert.Core.Engine;
 using FauconConvert.Core.Models;
 using FauconConvert.Core.Queue;
+using FauconConvert.Core.Storage;
 using Microsoft.Win32;
 
 namespace FauconConvert.App.ViewModels;
 
-public partial class ConvertViewModel : ObservableObject
+public partial class ConvertViewModel : ObservableObject, IHasActiveWork, IShortcutHandler
 {
     private static readonly string[] AcceptedExtensions =
         [".mov", ".mp4", ".m4v", ".mkv", ".avi", ".webm", ".flv", ".wmv", ".3gp", ".mpg", ".mpeg", ".ts"];
 
     private readonly FFprobeService _ffprobe = new();
-    private readonly EncoderDetector _encoderDetector = new();
+    private readonly EncoderDetector _encoderDetector;
     private readonly JobQueue _queue;
 
-    private OutputPreset _sharedPreset = new();
+    private OutputPreset _sharedPreset;
 
     public ObservableCollection<ConvertJobViewModel> Jobs { get; } = [];
 
@@ -32,10 +34,19 @@ public partial class ConvertViewModel : ObservableObject
 
     public ConvertViewModel()
     {
-        _queue = new JobQueue(new CommandBuilder(_encoderDetector));
+        var settings = SettingsStore.Load();
+        _sharedPreset = new OutputPreset { Format = settings.DefaultFormat, UseDirectCopyWhenPossible = settings.UseDirectCopyWhenPossible };
+        _encoderDetector = new EncoderDetector(preferHardwareAcceleration: settings.UseHardwareAcceleration);
+        _queue = new JobQueue(
+            new CommandBuilder(_encoderDetector),
+            settings.MaxConcurrentConversions,
+            settings.VideoOutputDirectory,
+            settings.AudioOutputDirectory);
     }
 
     public bool HasJobs => Jobs.Count > 0;
+
+    public bool HasActiveWork => Jobs.Any(j => j.IsActive);
 
     public static IReadOnlyList<EnumOption<OutputFormat>> FormatOptions { get; } =
     [
@@ -183,10 +194,14 @@ public partial class ConvertViewModel : ObservableObject
 
     private async Task RunJobAsync(ConvertJobViewModel jobViewModel)
     {
+        var operationLabel = $"{Path.GetExtension(jobViewModel.Source.Path).TrimStart('.').ToUpperInvariant()} vers " +
+            $"{jobViewModel.Job.Operation.FileExtension(jobViewModel.Source).ToUpperInvariant()}";
+
         await foreach (var state in _queue.RunAsync(jobViewModel.Job))
         {
             var capturedState = state;
             Application.Current?.Dispatcher.Invoke(() => jobViewModel.State = capturedState);
+            PostJobActions.Handle(HistoryOperationKind.Convert, jobViewModel.Source, operationLabel, capturedState);
         }
     }
 
@@ -243,5 +258,17 @@ public partial class ConvertViewModel : ObservableObject
         }
 
         Process.Start("explorer.exe", $"/select,\"{path}\"");
+    }
+
+    void IShortcutHandler.AddFiles() => ChooseVideos();
+
+    void IShortcutHandler.RunPrimaryAction() => ConvertAll();
+
+    void IShortcutHandler.StopActiveWork()
+    {
+        foreach (var jobViewModel in Jobs.Where(j => j.IsActive))
+        {
+            CancelJob(jobViewModel);
+        }
     }
 }

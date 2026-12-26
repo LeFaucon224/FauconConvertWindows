@@ -7,7 +7,7 @@ namespace FauconConvert.Core.Engine;
 /// charges (NVIDIA, Intel, AMD, Media Foundation, puis le logiciel) et garde
 /// le premier qui réussit un essai très court. Le résultat est mis en cache ;
 /// appeler <see cref="Reset"/> si la carte graphique a changé.</summary>
-public sealed class EncoderDetector(string? ffmpegPath = null)
+public sealed class EncoderDetector(string? ffmpegPath = null, bool preferHardwareAcceleration = true)
 {
     private static readonly string[] H264Candidates = ["h264_nvenc", "h264_qsv", "h264_amf", "h264_mf", "libopenh264"];
     private static readonly string[] H265Candidates = ["hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_mf"];
@@ -60,15 +60,28 @@ public sealed class EncoderDetector(string? ffmpegPath = null)
                 return;
             }
 
-            foreach (var candidate in H264Candidates)
+            if (preferHardwareAcceleration)
             {
-                if (await CanEncodeAsync(candidate, cancellationToken))
+                foreach (var candidate in H264Candidates)
                 {
-                    _h264Encoder = candidate;
-                    break;
+                    if (await CanEncodeAsync(candidate, cancellationToken))
+                    {
+                        _h264Encoder = candidate;
+                        break;
+                    }
                 }
             }
+            else
+            {
+                // Réglages : « Utiliser la carte graphique » désactivé. H.264 a
+                // un repli logiciel (libopenh264) ; le prendre directement
+                // évite même d'essayer le matériel.
+                _h264Encoder = "libopenh264";
+            }
 
+            // H.265 n'a pas de repli logiciel : même réglage désactivé, il
+            // faut quand même essayer le matériel, sinon aucun encodeur H.265
+            // n'est disponible du tout.
             foreach (var candidate in H265Candidates)
             {
                 if (await CanEncodeAsync(candidate, cancellationToken))

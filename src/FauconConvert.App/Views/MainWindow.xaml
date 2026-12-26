@@ -10,7 +10,9 @@
         MinWidth="1040" MinHeight="680"
         Background="{DynamicResource FcWindowBackground}"
         WindowStartupLocation="CenterScreen"
-        StateChanged="Window_StateChanged">
+        StateChanged="Window_StateChanged"
+        Closing="Window_Closing"
+        PreviewKeyDown="Window_PreviewKeyDown">
 
     <Window.Resources>
         <conv:EnumEqualsConverter x:Key="EnumEqualsConverter"/>
@@ -45,9 +47,12 @@
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                <Button x:Name="MinimizeButton" Style="{DynamicResource FcCaptionButton}" Content="&#xE921;" Click="OnMinimize"/>
-                <Button x:Name="MaximizeRestoreButton" Style="{DynamicResource FcCaptionButton}" Content="&#xE922;" Click="OnMaximizeRestore"/>
-                <Button Style="{DynamicResource FcCloseButton}" Content="&#xE8BB;" Click="OnClose"/>
+                <Button x:Name="MinimizeButton" Style="{DynamicResource FcCaptionButton}" Content="&#xE921;" Click="OnMinimize"
+                        AutomationProperties.Name="Réduire"/>
+                <Button x:Name="MaximizeRestoreButton" Style="{DynamicResource FcCaptionButton}" Content="&#xE922;" Click="OnMaximizeRestore"
+                        AutomationProperties.Name="Agrandir"/>
+                <Button Style="{DynamicResource FcCloseButton}" Content="&#xE8BB;" Click="OnClose"
+                        AutomationProperties.Name="Fermer"/>
             </StackPanel>
         </Grid>
 

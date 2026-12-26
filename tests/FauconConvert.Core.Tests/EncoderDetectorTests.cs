@@ -36,4 +36,18 @@ public class EncoderDetectorTests
 
         Assert.Equal(first, second);
     }
+
+    [Fact]
+    public async Task UsesLibOpenH264DirectlyWhenHardwareAccelerationIsDisabledInSettings()
+    {
+        if (!File.Exists(FFmpegLocator.FfmpegPath))
+        {
+            return;
+        }
+
+        var detector = new EncoderDetector(preferHardwareAcceleration: false);
+        var encoder = await detector.GetH264EncoderAsync();
+
+        Assert.Equal("libopenh264", encoder);
+    }
 }

@@ -2,21 +2,33 @@ using System.Diagnostics;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FauconConvert.App.Services;
 using FauconConvert.Core.Engine;
 using FauconConvert.Core.Models;
 using FauconConvert.Core.Queue;
+using FauconConvert.Core.Storage;
 using Microsoft.Win32;
 
 namespace FauconConvert.App.ViewModels;
 
-public partial class ExtractAudioViewModel : ObservableObject
+public partial class ExtractAudioViewModel : ObservableObject, IHasActiveWork, IShortcutHandler
 {
     private static readonly string[] AcceptedExtensions =
         [".mov", ".mp4", ".m4v", ".mkv", ".avi", ".webm", ".flv", ".wmv", ".3gp", ".mpg", ".mpeg", ".ts"];
 
     private readonly FFprobeService _ffprobe = new();
-    private readonly JobQueue _queue = new(new CommandBuilder(new EncoderDetector()));
+    private readonly JobQueue _queue;
     private Guid? _currentJobId;
+
+    public ExtractAudioViewModel()
+    {
+        var settings = SettingsStore.Load();
+        _queue = new JobQueue(
+            new CommandBuilder(new EncoderDetector(preferHardwareAcceleration: settings.UseHardwareAcceleration)),
+            settings.MaxConcurrentConversions,
+            settings.VideoOutputDirectory,
+            settings.AudioOutputDirectory);
+    }
 
     [ObservableProperty]
     private MediaFile? sourceFile;
@@ -94,6 +106,8 @@ public partial class ExtractAudioViewModel : ObservableObject
     };
 
     public bool IsBusy => ConversionState?.IsActive == true;
+
+    public bool HasActiveWork => IsBusy;
 
     public string? CompletedPath => ConversionState is ConversionState.Completed completed ? completed.OutputPath : null;
 
@@ -216,6 +230,7 @@ public partial class ExtractAudioViewModel : ObservableObject
         {
             var captured = state;
             Application.Current?.Dispatcher.Invoke(() => ConversionState = captured);
+            PostJobActions.Handle(HistoryOperationKind.ExtractAudio, job.Source, "Son extrait", captured);
         }
     }
 
@@ -236,4 +251,10 @@ public partial class ExtractAudioViewModel : ObservableObject
             Process.Start("explorer.exe", $"/select,\"{path}\"");
         }
     }
+
+    void IShortcutHandler.AddFiles() => ChooseVideo();
+
+    void IShortcutHandler.RunPrimaryAction() => Extract();
+
+    void IShortcutHandler.StopActiveWork() => Cancel();
 }

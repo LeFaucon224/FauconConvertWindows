@@ -66,10 +66,10 @@
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                             <Button Content="▲" Width="32" Style="{DynamicResource FcSecondaryButton}"
                                                     Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                    CommandParameter="{Binding}"/>
+                                                    CommandParameter="{Binding}" AutomationProperties.Name="Monter"/>
                                             <Button Content="▼" Width="32" Margin="6,0,0,0" Style="{DynamicResource FcSecondaryButton}"
                                                     Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                    CommandParameter="{Binding}"/>
+                                                    CommandParameter="{Binding}" AutomationProperties.Name="Descendre"/>
                                             <Button Content="Retirer" Margin="10,0,0,0" Style="{DynamicResource FcSecondaryButton}"
                                                     Command="{Binding DataContext.RemoveSourceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                     CommandParameter="{Binding}"/>

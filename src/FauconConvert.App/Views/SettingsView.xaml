@@ -1,0 +1,143 @@
+<UserControl x:Class="FauconConvert.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="{DynamicResource FcCenterBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="28,24,28,16">
+            <TextBlock Text="Réglages" Style="{DynamicResource FcTitle}"/>
+            <TextBlock Margin="0,4,0,0" Style="{DynamicResource FcSubtitle}" Text="Les changements sont enregistrés tout de suite"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="28,0,28,28" MaxWidth="900" HorizontalAlignment="Left">
+
+                <Border CornerRadius="8" Background="{DynamicResource FcCenterBackground}" BorderBrush="{DynamicResource FcBorder}" BorderThickness="1" Padding="20">
+                    <StackPanel>
+                        <TextBlock Text="Dossiers" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource FcText}"/>
+
+                        <Grid Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Vidéos converties" VerticalAlignment="Center" Foreground="{DynamicResource FcText}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding VideoOutputDirectoryText}" VerticalAlignment="Center"
+                                       Margin="0,0,14,0" FontWeight="SemiBold" Foreground="{DynamicResource FcText}"/>
+                            <Button Grid.Column="2" Content="Changer" Style="{DynamicResource FcSecondaryButton}" Command="{Binding ChangeVideoFolderCommand}"/>
+                        </Grid>
+
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Sons extraits" VerticalAlignment="Center" Foreground="{DynamicResource FcText}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding AudioOutputDirectoryText}" VerticalAlignment="Center"
+                                       Margin="0,0,14,0" FontWeight="SemiBold" Foreground="{DynamicResource FcText}"/>
+                            <Button Grid.Column="2" Content="Changer" Style="{DynamicResource FcSecondaryButton}" Command="{Binding ChangeAudioFolderCommand}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border CornerRadius="8" Background="{DynamicResource FcCenterBackground}" BorderBrush="{DynamicResource FcBorder}" BorderThickness="1" Padding="20" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Conversion" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource FcText}"/>
+
+                        <Grid Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="160"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Format par défaut" VerticalAlignment="Center" Foreground="{DynamicResource FcText}"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding FormatOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                      SelectedValue="{Binding DefaultFormat}"/>
+                        </Grid>
+
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="160"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Conversions en même temps" VerticalAlignment="Center" Foreground="{DynamicResource FcText}"/>
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding ConcurrencyOptions}" SelectedItem="{Binding MaxConcurrentConversions}"/>
+                        </Grid>
+
+                        <Grid Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Utiliser la conversion directe quand c'est possible" VerticalAlignment="Center" Foreground="{DynamicResource FcText}"/>
+                            <CheckBox Grid.Column="1" Style="{DynamicResource FcToggleSwitch}" IsChecked="{Binding UseDirectCopyWhenPossible}"/>
+                        </Grid>
+
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Utiliser la carte graphique" VerticalAlignment="Center" Foreground="{DynamicResource FcText}"/>
+                            <CheckBox Grid.Column="1" Style="{DynamicResource FcToggleSwitch}" IsChecked="{Binding UseHardwareAcceleration}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border CornerRadius="8" Background="{DynamicResource FcCenterBackground}" BorderBrush="{DynamicResource FcBorder}" BorderThickness="1" Padding="20" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="À la fin" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource FcText}"/>
+
+                        <Grid Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Afficher une notification" VerticalAlignment="Center" Foreground="{DynamicResource FcText}"/>
+                            <CheckBox Grid.Column="1" Style="{DynamicResource FcToggleSwitch}" IsChecked="{Binding ShowNotificationOnCompletion}"/>
+                        </Grid>
+
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Ouvrir le dossier dans l'Explorateur" VerticalAlignment="Center" Foreground="{DynamicResource FcText}"/>
+                            <CheckBox Grid.Column="1" Style="{DynamicResource FcToggleSwitch}" IsChecked="{Binding OpenFolderAfterCompletion}"/>
+                        </Grid>
+
+                        <Grid Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Garder l'historique" VerticalAlignment="Center" Foreground="{DynamicResource FcText}"/>
+                            <CheckBox Grid.Column="1" Style="{DynamicResource FcToggleSwitch}" IsChecked="{Binding KeepHistory}"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border CornerRadius="8" Background="{DynamicResource FcCenterBackground}" BorderBrush="{DynamicResource FcBorder}" BorderThickness="1" Padding="20" Margin="0,16,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Général" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource FcText}"/>
+                        <Grid Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="160"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="Langue" VerticalAlignment="Center" Foreground="{DynamicResource FcText}"/>
+                            <ComboBox Grid.Column="1" SelectedIndex="0" IsEnabled="False">
+                                <ComboBoxItem Content="Français"/>
+                            </ComboBox>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -4,14 +4,16 @@ using System.IO;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FauconConvert.App.Services;
 using FauconConvert.Core.Engine;
 using FauconConvert.Core.Models;
 using FauconConvert.Core.Queue;
+using FauconConvert.Core.Storage;
 using Microsoft.Win32;
 
 namespace FauconConvert.App.ViewModels;
 
-public partial class RemoveAudioViewModel : ObservableObject
+public partial class RemoveAudioViewModel : ObservableObject, IHasActiveWork, IShortcutHandler
 {
     private static readonly string[] AcceptedExtensions =
         [".mov", ".mp4", ".m4v", ".mkv", ".avi", ".webm", ".flv", ".wmv", ".3gp", ".mpg", ".mpeg", ".ts"];
@@ -32,10 +34,17 @@ public partial class RemoveAudioViewModel : ObservableObject
 
     public RemoveAudioViewModel()
     {
-        _queue = new JobQueue(new CommandBuilder(new EncoderDetector()));
+        var settings = SettingsStore.Load();
+        _queue = new JobQueue(
+            new CommandBuilder(new EncoderDetector(preferHardwareAcceleration: settings.UseHardwareAcceleration)),
+            settings.MaxConcurrentConversions,
+            settings.VideoOutputDirectory,
+            settings.AudioOutputDirectory);
     }
 
     public bool HasJobs => Jobs.Count > 0;
+
+    public bool HasActiveWork => Jobs.Any(j => j.IsActive);
 
     [RelayCommand]
     private void ChooseVideos()
@@ -120,6 +129,7 @@ public partial class RemoveAudioViewModel : ObservableObject
         {
             var capturedState = state;
             Application.Current?.Dispatcher.Invoke(() => jobViewModel.State = capturedState);
+            PostJobActions.Handle(HistoryOperationKind.RemoveAudio, jobViewModel.Source, "Son retiré", capturedState);
         }
     }
 
@@ -158,5 +168,17 @@ public partial class RemoveAudioViewModel : ObservableObject
         }
 
         Process.Start("explorer.exe", $"/select,\"{path}\"");
+    }
+
+    void IShortcutHandler.AddFiles() => ChooseVideos();
+
+    void IShortcutHandler.RunPrimaryAction() => RemoveAudioFromAll();
+
+    void IShortcutHandler.StopActiveWork()
+    {
+        foreach (var jobViewModel in Jobs.Where(j => j.IsActive))
+        {
+            CancelJob(jobViewModel);
+        }
     }
 }
