@@ -1,0 +1,182 @@
+using System.Diagnostics;
+using System.Text;
+using FauconConvert.Core.Engine;
+using FauconConvert.Core.Models;
+using Xunit;
+
+namespace FauconConvert.Core.Tests;
+
+/// <summary>Convertit vraiment une petite vidéo de bout en bout (copie
+/// directe, puis recompression) avec le FFmpeg téléchargé par
+/// scripts/get-ffmpeg.ps1. Se passe tout seul si FFmpeg n'est pas encore là.</summary>
+public class ConvertIntegrationTests
+{
+    [Fact]
+    public async Task DirectCopyProducesAPlayableMp4WithTheSameDuration()
+    {
+        if (!File.Exists(FFmpegLocator.FfmpegPath))
+        {
+            return;
+        }
+
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"fc-source-{Guid.NewGuid():N}.mp4");
+        var outputPath = Path.Combine(Path.GetTempPath(), $"fc-sortie-{Guid.NewGuid():N}.mp4");
+        try
+        {
+            await CreateTestVideoAsync(sourcePath, "libopenh264", withAudio: true);
+
+            var probe = new FFprobeService();
+            var source = await probe.ProbeAsync(sourcePath);
+            Assert.Equal("h264", source.VideoCodec);
+
+            var preset = new OutputPreset { Format = OutputFormat.Mp4, UseDirectCopyWhenPossible = true };
+            var builder = new CommandBuilder(new EncoderDetector());
+            var plan = await builder.BuildConvertPlanAsync(source, preset, outputPath);
+            Assert.True(plan.IsDirectCopy);
+
+            using var runner = new FFmpegRunner();
+            double lastProgress = 0;
+            await runner.RunAsync(plan.Arguments, source.Duration, p => lastProgress = p);
+
+            Assert.True(File.Exists(outputPath));
+            var result = await probe.ProbeAsync(outputPath);
+            Assert.Equal(source.VideoCodec, result.VideoCodec);
+            Assert.InRange(result.Duration, source.Duration - 0.1, source.Duration + 0.1);
+        }
+        finally
+        {
+            File.Delete(sourcePath);
+            File.Delete(outputPath);
+        }
+    }
+
+    [Fact]
+    public async Task RecompressesWhenDirectCopyIsNotPossible()
+    {
+        if (!File.Exists(FFmpegLocator.FfmpegPath))
+        {
+            return;
+        }
+
+        // Un conteneur WebM (VP9) force la recompression vers H.264/MP4.
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"fc-source-{Guid.NewGuid():N}.webm");
+        var outputPath = Path.Combine(Path.GetTempPath(), $"fc-sortie-{Guid.NewGuid():N}.mp4");
+        try
+        {
+            await CreateTestVideoAsync(sourcePath, "libvpx-vp9", withAudio: false);
+
+            var probe = new FFprobeService();
+            var source = await probe.ProbeAsync(sourcePath);
+            Assert.Equal("vp9", source.VideoCodec);
+
+            var preset = new OutputPreset { Format = OutputFormat.Mp4, UseDirectCopyWhenPossible = true, VideoCodec = VideoCodecChoice.H264 };
+            var builder = new CommandBuilder(new EncoderDetector());
+            var plan = await builder.BuildConvertPlanAsync(source, preset, outputPath);
+            Assert.False(plan.IsDirectCopy);
+
+            using var runner = new FFmpegRunner();
+            var progressValues = new List<double>();
+            await runner.RunAsync(plan.Arguments, source.Duration, p => progressValues.Add(p));
+
+            Assert.True(File.Exists(outputPath));
+            var result = await probe.ProbeAsync(outputPath);
+            Assert.Equal("h264", result.VideoCodec);
+            Assert.NotEmpty(progressValues);
+        }
+        finally
+        {
+            File.Delete(sourcePath);
+            File.Delete(outputPath);
+        }
+    }
+
+    [Fact]
+    public async Task CancellingStopsFFmpegAndThrows()
+    {
+        if (!File.Exists(FFmpegLocator.FfmpegPath))
+        {
+            return;
+        }
+
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"fc-source-{Guid.NewGuid():N}.mp4");
+        var outputPath = Path.Combine(Path.GetTempPath(), $"fc-sortie-{Guid.NewGuid():N}.mp4");
+        try
+        {
+            // Une source plus longue pour laisser le temps d'annuler avant la fin.
+            await CreateTestVideoAsync(sourcePath, "libopenh264", withAudio: false, durationSeconds: 8);
+
+            var probe = new FFprobeService();
+            var source = await probe.ProbeAsync(sourcePath);
+
+            var preset = new OutputPreset { Format = OutputFormat.Mp4, UseDirectCopyWhenPossible = false, VideoCodec = VideoCodecChoice.H264 };
+            var builder = new CommandBuilder(new EncoderDetector());
+            var plan = await builder.BuildConvertPlanAsync(source, preset, outputPath);
+
+            using var runner = new FFmpegRunner();
+            var runTask = runner.RunAsync(plan.Arguments, source.Duration, _ => { });
+
+            await Task.Delay(500);
+            runner.Cancel();
+
+            await Assert.ThrowsAsync<FFmpegCancelledException>(() => runTask);
+        }
+        finally
+        {
+            File.Delete(sourcePath);
+            File.Delete(outputPath);
+        }
+    }
+
+    private static async Task CreateTestVideoAsync(string outputPath, string videoCodec, bool withAudio, int durationSeconds = 1)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = FFmpegLocator.FfmpegPath,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+        };
+
+        var args = new List<string>
+        {
+            "-y", "-v", "error",
+            "-f", "lavfi", "-i", $"testsrc=duration={durationSeconds}:size=320x240:rate=10",
+        };
+        if (withAudio)
+        {
+            args.AddRange(["-f", "lavfi", "-i", $"sine=frequency=1000:duration={durationSeconds}"]);
+        }
+
+        args.AddRange(["-c:v", videoCodec]);
+        if (videoCodec is "libopenh264")
+        {
+            args.AddRange(["-pix_fmt", "yuv420p"]);
+        }
+        if (withAudio)
+        {
+            args.AddRange(["-c:a", "aac"]);
+        }
+        args.Add(outputPath);
+
+        foreach (var arg in args)
+        {
+            startInfo.ArgumentList.Add(arg);
+        }
+
+        using var process = new Process { StartInfo = startInfo };
+        process.Start();
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var stderr = await stderrTask;
+        await stdoutTask;
+
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"Échec de FFmpeg pour créer la vidéo de test : {stderr}");
+        }
+    }
+}

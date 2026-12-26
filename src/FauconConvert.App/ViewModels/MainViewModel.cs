@@ -23,7 +23,7 @@ public partial class MainViewModel : ObservableObject
     {
         _screenViewModels = new Dictionary<NavigationItem, object>
         {
-            [NavigationItem.Convert] = new PlaceholderViewModel("Convertir"),
+            [NavigationItem.Convert] = new ConvertViewModel(),
             [NavigationItem.Compress] = new PlaceholderViewModel("Compresser"),
             [NavigationItem.Trim] = new PlaceholderViewModel("Découper"),
             [NavigationItem.Merge] = new PlaceholderViewModel("Fusionner"),

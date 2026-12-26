@@ -1,0 +1,153 @@
+using FauconConvert.Core.Models;
+
+namespace FauconConvert.Core.Engine;
+
+public sealed record FFmpegPlan(IReadOnlyList<string> Arguments, bool IsDirectCopy);
+
+/// <summary>Construit le tableau d'arguments FFmpeg pour une conversion,
+/// jamais une ligne de commande (RG : ArgumentList uniquement, pour que les
+/// noms de fichiers avec espaces, accents ou lettres russes fonctionnent).
+/// Décide seul de la conversion directe (copie) ou de la recompression.</summary>
+public sealed class CommandBuilder(EncoderDetector encoderDetector)
+{
+    private static readonly HashSet<string> Mp4CompatibleVideoCodecs = ["h264", "hevc"];
+    private static readonly HashSet<string> AacCodecs = ["aac"];
+
+    public async Task<FFmpegPlan> BuildConvertPlanAsync(
+        MediaFile source,
+        OutputPreset preset,
+        string outputPath,
+        CancellationToken cancellationToken = default)
+    {
+        return preset.Format switch
+        {
+            OutputFormat.Mp4 or OutputFormat.Mov =>
+                await BuildQuickTimeFamilyPlanAsync(source, preset, outputPath, cancellationToken),
+            _ => throw new NotSupportedException(
+                $"Le format {preset.Format} n'est pas encore pris en charge (voir le plan de développement)."),
+        };
+    }
+
+    /// <summary>MP4 et MOV : même famille de conteneur (H.264 ou H.265, AAC).</summary>
+    private async Task<FFmpegPlan> BuildQuickTimeFamilyPlanAsync(
+        MediaFile source,
+        OutputPreset preset,
+        string outputPath,
+        CancellationToken cancellationToken)
+    {
+        var videoIsCompatible = source.VideoCodec is not null && Mp4CompatibleVideoCodecs.Contains(source.VideoCodec);
+
+        if (preset.UseDirectCopyWhenPossible && videoIsCompatible)
+        {
+            var directArgs = new List<string> { "-y", "-i", source.Path, "-map", "0:v:0" };
+            var audioIsCompatible = !source.HasAudio || source.AudioTracks.All(track => AacCodecs.Contains(track.Codec));
+
+            if (source.HasAudio)
+            {
+                directArgs.Add("-map");
+                directArgs.Add("0:a?");
+            }
+
+            if (audioIsCompatible)
+            {
+                directArgs.Add("-c");
+                directArgs.Add("copy");
+            }
+            else
+            {
+                directArgs.AddRange(["-c:v", "copy", "-c:a", "aac", "-b:a", "256k"]);
+            }
+
+            if (source.VideoCodec == "hevc")
+            {
+                directArgs.AddRange(["-tag:v", "hvc1"]);
+            }
+
+            directArgs.AddRange(["-movflags", "+faststart", outputPath]);
+            return new FFmpegPlan(directArgs, true);
+        }
+
+        var args = new List<string> { "-y", "-i", source.Path, "-map", "0:v:0" };
+        if (source.HasAudio)
+        {
+            args.Add("-map");
+            args.Add("0:a?");
+        }
+
+        var encoder = await ResolveEncoderAsync(preset.VideoCodec, cancellationToken);
+        var targetHeight = EffectiveHeight(source, preset.Resolution);
+
+        args.Add("-c:v");
+        args.Add(encoder);
+        args.Add("-b:v");
+        args.Add(Bitrate(targetHeight));
+        args.Add("-pix_fmt");
+        args.Add(encoder == "libopenh264" ? "yuv420p" : "nv12");
+
+        if (preset.VideoCodec == VideoCodecChoice.H265 && encoder != "libopenh264")
+        {
+            args.AddRange(["-tag:v", "hvc1"]);
+        }
+
+        if (ScaleFilter(source, preset.Resolution) is { } scale)
+        {
+            args.Add("-vf");
+            args.Add(scale);
+        }
+
+        if (source.HasAudio)
+        {
+            args.AddRange(["-c:a", "aac", "-b:a", "256k"]);
+        }
+
+        args.AddRange(["-movflags", "+faststart", outputPath]);
+        return new FFmpegPlan(args, false);
+    }
+
+    private async Task<string> ResolveEncoderAsync(VideoCodecChoice codec, CancellationToken cancellationToken)
+    {
+        if (codec == VideoCodecChoice.H265)
+        {
+            var h265 = await encoderDetector.GetH265EncoderAsync(cancellationToken);
+            if (h265 is not null)
+            {
+                return h265;
+            }
+        }
+
+        var h264 = await encoderDetector.GetH264EncoderAsync(cancellationToken);
+        return h264 ?? throw new InvalidOperationException("Aucun encodeur vidéo disponible sur cet ordinateur.");
+    }
+
+    /// <summary>L'image n'est jamais agrandie au-delà de sa taille d'origine.</summary>
+    private static string? ScaleFilter(MediaFile source, VideoResolution resolution)
+    {
+        var targetHeight = resolution.TargetHeight();
+        if (targetHeight is null || source.Height <= targetHeight)
+        {
+            return null;
+        }
+
+        return $"scale=-2:{targetHeight}";
+    }
+
+    private static int EffectiveHeight(MediaFile source, VideoResolution resolution)
+    {
+        var targetHeight = resolution.TargetHeight();
+        if (targetHeight is null || source.Height <= targetHeight)
+        {
+            return source.Height > 0 ? source.Height : 1080;
+        }
+
+        return targetHeight.Value;
+    }
+
+    private static string Bitrate(int height) => height switch
+    {
+        >= 2161 => "35M",
+        >= 1081 => "16M",
+        >= 721 => "8M",
+        >= 481 => "5M",
+        _ => "2500k",
+    };
+}

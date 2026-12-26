@@ -3,6 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:FauconConvert.App.ViewModels"
              xmlns:views="clr-namespace:FauconConvert.App.Views"
+             xmlns:conv="clr-namespace:FauconConvert.App.Converters"
              StartupUri="Views/MainWindow.xaml">
     <Application.Resources>
         <ResourceDictionary>
@@ -13,11 +14,21 @@
                 <ResourceDictionary Source="Styles/Icons.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
+            <conv:EnumEqualsConverter x:Key="EnumEqualsConverter"/>
+            <conv:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+            <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
+            <conv:InverseBoolConverter x:Key="InverseBoolConverter"/>
+            <conv:NullToVisibilityConverter x:Key="NullToVisibilityConverter"/>
+            <conv:EnumToBoolConverter x:Key="EnumToBoolConverter"/>
+
             <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}">
                 <views:PlaceholderView/>
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:AboutViewModel}">
                 <views:AboutView/>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ConvertViewModel}">
+                <views:ConvertView/>
             </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
