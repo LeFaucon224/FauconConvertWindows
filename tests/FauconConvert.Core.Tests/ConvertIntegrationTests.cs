@@ -53,6 +53,96 @@ public class ConvertIntegrationTests
     }
 
     [Fact]
+    public async Task WaveformGeneratorReadsRealAudioFromAVideo()
+    {
+        if (!File.Exists(FFmpegLocator.FfmpegPath))
+        {
+            return;
+        }
+
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"fc-son-{Guid.NewGuid():N}.mp4");
+        try
+        {
+            await CreateTestVideoAsync(sourcePath, "libopenh264", withAudio: true, durationSeconds: 2);
+
+            var peaks = await WaveformGenerator.GeneratePeaksAsync(sourcePath, trackIndex: 0, sampleCount: 40);
+
+            Assert.Equal(40, peaks.Length);
+            Assert.Contains(peaks, p => p > 0.05f); // un bip à 1000 Hz ne doit pas donner une forme d'onde plate
+        }
+        finally
+        {
+            File.Delete(sourcePath);
+        }
+    }
+
+    [Fact]
+    public async Task RemoveAudioKeepsTheImageAndDropsTheSound()
+    {
+        if (!File.Exists(FFmpegLocator.FfmpegPath))
+        {
+            return;
+        }
+
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"fc-source-{Guid.NewGuid():N}.mp4");
+        var outputPath = Path.Combine(Path.GetTempPath(), $"fc-muet-{Guid.NewGuid():N}.mp4");
+        try
+        {
+            await CreateTestVideoAsync(sourcePath, "libopenh264", withAudio: true);
+
+            var probe = new FFprobeService();
+            var source = await probe.ProbeAsync(sourcePath);
+
+            var plan = CommandBuilder.BuildRemoveAudioPlan(source, outputPath);
+            using var runner = new FFmpegRunner();
+            await runner.RunAsync(plan.Arguments, source.Duration, _ => { });
+
+            var result = await probe.ProbeAsync(outputPath);
+            Assert.False(result.HasAudio);
+            Assert.Equal(source.VideoCodec, result.VideoCodec);
+        }
+        finally
+        {
+            File.Delete(sourcePath);
+            File.Delete(outputPath);
+        }
+    }
+
+    [Fact]
+    public async Task ExtractAudioProducesAnMp3WithTheTrimmedDuration()
+    {
+        if (!File.Exists(FFmpegLocator.FfmpegPath))
+        {
+            return;
+        }
+
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"fc-source-{Guid.NewGuid():N}.mp4");
+        var outputPath = Path.Combine(Path.GetTempPath(), $"fc-son-{Guid.NewGuid():N}.mp3");
+        try
+        {
+            await CreateTestVideoAsync(sourcePath, "libopenh264", withAudio: true, durationSeconds: 6);
+
+            var probe = new FFprobeService();
+            var source = await probe.ProbeAsync(sourcePath);
+
+            var preset = new AudioOutputPreset { Format = AudioOutputFormat.Mp3, NormalizeVolume = false };
+            var plan = CommandBuilder.BuildAudioPlan(source, preset, (1, 4), outputPath);
+
+            using var runner = new FFmpegRunner();
+            await runner.RunAsync(plan.Arguments, 3, _ => { });
+
+            Assert.True(File.Exists(outputPath));
+            var result = await probe.ProbeAsync(outputPath);
+            Assert.InRange(result.Duration, 2.5, 3.5);
+        }
+        finally
+        {
+            File.Delete(sourcePath);
+            File.Delete(outputPath);
+        }
+    }
+
+    [Fact]
     public async Task DirectCopyProducesAPlayableMp4WithTheSameDuration()
     {
         if (!File.Exists(FFmpegLocator.FfmpegPath))

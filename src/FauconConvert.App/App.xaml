@@ -19,7 +19,9 @@
             <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter"/>
             <conv:InverseBoolConverter x:Key="InverseBoolConverter"/>
             <conv:NullToVisibilityConverter x:Key="NullToVisibilityConverter"/>
+            <conv:InverseNullToVisibilityConverter x:Key="InverseNullToVisibilityConverter"/>
             <conv:EnumToBoolConverter x:Key="EnumToBoolConverter"/>
+            <conv:PeakToHeightConverter x:Key="PeakToHeightConverter"/>
 
             <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}">
                 <views:PlaceholderView/>
@@ -29,6 +31,12 @@
             </DataTemplate>
             <DataTemplate DataType="{x:Type vm:ConvertViewModel}">
                 <views:ConvertView/>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ExtractAudioViewModel}">
+                <views:ExtractAudioView/>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:RemoveAudioViewModel}">
+                <views:RemoveAudioView/>
             </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>

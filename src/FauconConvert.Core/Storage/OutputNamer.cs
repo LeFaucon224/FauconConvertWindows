@@ -13,6 +13,14 @@ public static class OutputNamer
         return directory;
     }
 
+    public static string DefaultAudioOutputDirectory()
+    {
+        var music = Environment.GetFolderPath(Environment.SpecialFolder.MyMusic);
+        var directory = Path.Combine(music, "Extraits");
+        Directory.CreateDirectory(directory);
+        return directory;
+    }
+
     /// <summary>Ajoute « (2) », « (3) »... si le nom existe déjà ; n'écrase jamais.</summary>
     public static string AvailablePath(string baseName, string extension, string directory)
     {

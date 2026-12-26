@@ -104,10 +104,11 @@ public sealed class JobQueue(CommandBuilder commandBuilder, int? maxConcurrent =
         ChannelWriter<ConversionState> writer,
         CancellationToken cancellationToken)
     {
-        var preset = ((ConversionOperation.Convert)job.Operation).Preset;
-        var outputDirectory = OutputNamer.DefaultVideoOutputDirectory();
+        var outputDirectory = job.Operation is ConversionOperation.ExtractAudio
+            ? OutputNamer.DefaultAudioOutputDirectory()
+            : OutputNamer.DefaultVideoOutputDirectory();
         var finalPath = OutputNamer.AvailablePath(
-            job.Operation.BaseName(job.Source), preset.Format.FileExtension(), outputDirectory);
+            job.Operation.BaseName(job.Source), job.Operation.FileExtension(job.Source), outputDirectory);
         var tempPath = OutputNamer.TemporaryPath(finalPath);
 
         if (!HasEnoughDiskSpace(job.Source.FileSize, outputDirectory))
@@ -120,12 +121,25 @@ public sealed class JobQueue(CommandBuilder commandBuilder, int? maxConcurrent =
 
         try
         {
-            var plan = await commandBuilder.BuildConvertPlanAsync(job.Source, preset, tempPath, cancellationToken);
+            var plan = job.Operation switch
+            {
+                ConversionOperation.Convert convert =>
+                    await commandBuilder.BuildConvertPlanAsync(job.Source, convert.Preset, tempPath, cancellationToken),
+                ConversionOperation.ExtractAudio extract =>
+                    CommandBuilder.BuildAudioPlan(job.Source, extract.Preset, extract.TrimRange, tempPath),
+                ConversionOperation.RemoveAudio =>
+                    CommandBuilder.BuildRemoveAudioPlan(job.Source, tempPath),
+                _ => throw new InvalidOperationException("Opération inconnue."),
+            };
             writer.TryWrite(new ConversionState.Running(0));
+
+            var expectedDuration = job.Operation is ConversionOperation.ExtractAudio { TrimRange: { } trimRange }
+                ? trimRange.End - trimRange.Start
+                : job.Source.Duration;
 
             await runner.RunAsync(
                 plan.Arguments,
-                job.Source.Duration,
+                expectedDuration,
                 progress =>
                 {
                     _lastProgress[job.Id] = progress;

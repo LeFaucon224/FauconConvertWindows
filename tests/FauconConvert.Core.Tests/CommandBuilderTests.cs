@@ -83,6 +83,47 @@ public class CommandBuilderTests
     }
 
     [Fact]
+    public void RemoveAudioKeepsVideoCopyAndDropsSound()
+    {
+        var file = MakeFile();
+        var plan = CommandBuilder.BuildRemoveAudioPlan(file, @"C:\sortie\muet.mov");
+
+        Assert.True(plan.IsDirectCopy);
+        Assert.Contains("-an", plan.Arguments);
+        Assert.Contains("copy", plan.Arguments);
+        Assert.DoesNotContain("-c:a", plan.Arguments);
+    }
+
+    [Fact]
+    public void AudioPlanUsesTheChosenTrackAndFormat()
+    {
+        var file = MakeFile(audioTracks: [new AudioTrackInfo(1, "aac", 2, 48000, null), new AudioTrackInfo(2, "aac", 2, 48000, "fra")]);
+        var preset = new AudioOutputPreset { Format = AudioOutputFormat.Flac, TrackIndex = 1, NormalizeVolume = false, FadeInOut = false };
+
+        var plan = CommandBuilder.BuildAudioPlan(file, preset, trimRange: null, @"C:\sortie\son.flac");
+
+        Assert.Contains("0:a:1", plan.Arguments);
+        Assert.Contains("flac", plan.Arguments);
+        Assert.DoesNotContain("-af", plan.Arguments);
+    }
+
+    [Fact]
+    public void AudioPlanAppliesTrimRangeAndFade()
+    {
+        var file = MakeFile();
+        var preset = new AudioOutputPreset { Format = AudioOutputFormat.Mp3, NormalizeVolume = true, FadeInOut = true };
+
+        var plan = CommandBuilder.BuildAudioPlan(file, preset, trimRange: (10, 20), @"C:\sortie\son.mp3");
+
+        Assert.Contains("-ss", plan.Arguments);
+        Assert.Contains("10", plan.Arguments);
+        Assert.Contains("-t", plan.Arguments);
+        Assert.Contains("10", plan.Arguments); // 20 - 10 = 10 secondes gardées
+        Assert.Contains(plan.Arguments, arg => arg.Contains("loudnorm"));
+        Assert.Contains(plan.Arguments, arg => arg.Contains("afade"));
+    }
+
+    [Fact]
     public async Task Mp4DirectCopyIsRefusedWhenAudioIsIncompatibleButVideoAlone()
     {
         var file = MakeFile(videoCodec: "h264", audioTracks: [new AudioTrackInfo(1, "mp3", 2, 48000, null)]);

@@ -27,8 +27,8 @@ public partial class MainViewModel : ObservableObject
             [NavigationItem.Compress] = new PlaceholderViewModel("Compresser"),
             [NavigationItem.Trim] = new PlaceholderViewModel("Découper"),
             [NavigationItem.Merge] = new PlaceholderViewModel("Fusionner"),
-            [NavigationItem.ExtractAudio] = new PlaceholderViewModel("Extraire le son"),
-            [NavigationItem.RemoveAudio] = new PlaceholderViewModel("Retirer le son"),
+            [NavigationItem.ExtractAudio] = new ExtractAudioViewModel(),
+            [NavigationItem.RemoveAudio] = new RemoveAudioViewModel(),
             [NavigationItem.History] = new PlaceholderViewModel("Historique"),
             [NavigationItem.Settings] = new PlaceholderViewModel("Réglages"),
         };

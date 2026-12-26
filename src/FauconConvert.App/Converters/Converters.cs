@@ -52,3 +52,29 @@ public sealed class EnumToBoolConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is true ? parameter! : Binding.DoNothing;
 }
+
+public sealed class InverseNullToVisibilityConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is null || (value is string s && string.IsNullOrEmpty(s)) ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
+/// <summary>Transforme un pic d'amplitude (0 à 1) en hauteur de barre pour
+/// dessiner la forme d'onde.</summary>
+public sealed class PeakToHeightConverter : IValueConverter
+{
+    private const double MaxHeight = 60.0;
+    private const double MinHeight = 2.0;
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var amplitude = value is float f ? f : 0f;
+        return Math.Max(MinHeight, amplitude * MaxHeight);
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}

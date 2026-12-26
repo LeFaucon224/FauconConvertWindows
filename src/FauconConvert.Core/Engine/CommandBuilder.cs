@@ -1,3 +1,4 @@
+using System.Globalization;
 using FauconConvert.Core.Models;
 
 namespace FauconConvert.Core.Engine;
@@ -277,6 +278,86 @@ public sealed class CommandBuilder(EncoderDetector encoderDetector)
     {
         const string filter = "fps=12,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse";
         var args = new List<string> { "-y", "-i", source.Path, "-vf", filter, "-an", outputPath };
+        return new FFmpegPlan(args, false);
+    }
+
+    /// <summary>Retirer le son : crée une copie muette, sans jamais
+    /// recompresser l'image (le conteneur de sortie reste celui d'origine).</summary>
+    public static FFmpegPlan BuildRemoveAudioPlan(MediaFile source, string outputPath)
+    {
+        var args = new List<string> { "-y", "-i", source.Path, "-map", "0:v:0", "-c", "copy", "-an", outputPath };
+        return new FFmpegPlan(args, true);
+    }
+
+    /// <summary>Extraire le son : la piste choisie, éventuellement découpée,
+    /// avec équilibrage du volume et fondu facultatifs.</summary>
+    public static FFmpegPlan BuildAudioPlan(
+        MediaFile source,
+        AudioOutputPreset preset,
+        (double Start, double End)? trimRange,
+        string outputPath)
+    {
+        var args = new List<string> { "-y" };
+
+        if (trimRange is { } range)
+        {
+            args.Add("-ss");
+            args.Add(range.Start.ToString(CultureInfo.InvariantCulture));
+        }
+
+        args.Add("-i");
+        args.Add(source.Path);
+
+        if (trimRange is { } sameRange)
+        {
+            args.Add("-t");
+            args.Add((sameRange.End - sameRange.Start).ToString(CultureInfo.InvariantCulture));
+        }
+
+        args.AddRange(["-vn", "-map", $"0:a:{preset.TrackIndex}"]);
+
+        var filters = new List<string>();
+        if (preset.NormalizeVolume)
+        {
+            filters.Add("loudnorm=I=-16:TP=-1.5:LRA=11");
+        }
+
+        if (preset.FadeInOut)
+        {
+            var duration = trimRange is { } fadeRange ? fadeRange.End - fadeRange.Start : source.Duration;
+            var fadeOutStart = Math.Max(duration - 2, 0).ToString(CultureInfo.InvariantCulture);
+            filters.Add("afade=t=in:st=0:d=2");
+            filters.Add($"afade=t=out:st={fadeOutStart}:d=2");
+        }
+
+        if (filters.Count > 0)
+        {
+            args.Add("-af");
+            args.Add(string.Join(',', filters));
+            args.AddRange(["-ar", "48000"]);
+        }
+
+        switch (preset.Format)
+        {
+            case AudioOutputFormat.Mp3:
+                args.AddRange(["-c:a", "libmp3lame", "-b:a", $"{preset.BitrateKbps}k"]);
+                break;
+            case AudioOutputFormat.M4a:
+            case AudioOutputFormat.Aac:
+                args.AddRange(["-c:a", "aac", "-b:a", $"{preset.BitrateKbps}k"]);
+                break;
+            case AudioOutputFormat.Wav:
+                args.AddRange(["-c:a", preset.BitDepth >= 24 ? "pcm_s24le" : "pcm_s16le"]);
+                break;
+            case AudioOutputFormat.Flac:
+                args.AddRange(["-c:a", "flac"]);
+                break;
+            case AudioOutputFormat.Ogg:
+                args.AddRange(["-c:a", "libvorbis", "-q:a", "6"]);
+                break;
+        }
+
+        args.Add(outputPath);
         return new FFmpegPlan(args, false);
     }
 
