@@ -102,8 +102,11 @@ public class ConvertIntegrationTests
         var outputPath = Path.Combine(Path.GetTempPath(), $"fc-sortie-{Guid.NewGuid():N}.mp4");
         try
         {
-            // Une source plus longue pour laisser le temps d'annuler avant la fin.
-            await CreateTestVideoAsync(sourcePath, "libopenh264", withAudio: false, durationSeconds: 8);
+            // Une source assez longue et grande pour que la recompression
+            // prenne clairement plus d'une seconde (sans ça, libopenh264 sur
+            // un si petit essai peut finir avant qu'on ait eu le temps d'annuler).
+            await CreateTestVideoAsync(
+                sourcePath, "libopenh264", withAudio: false, durationSeconds: 20, width: 1280, height: 720, frameRate: 30);
 
             var probe = new FFprobeService();
             var source = await probe.ProbeAsync(sourcePath);
@@ -115,7 +118,7 @@ public class ConvertIntegrationTests
             using var runner = new FFmpegRunner();
             var runTask = runner.RunAsync(plan.Arguments, source.Duration, _ => { });
 
-            await Task.Delay(500);
+            await Task.Delay(1000);
             runner.Cancel();
 
             await Assert.ThrowsAsync<FFmpegCancelledException>(() => runTask);
@@ -127,7 +130,14 @@ public class ConvertIntegrationTests
         }
     }
 
-    private static async Task CreateTestVideoAsync(string outputPath, string videoCodec, bool withAudio, int durationSeconds = 1)
+    private static async Task CreateTestVideoAsync(
+        string outputPath,
+        string videoCodec,
+        bool withAudio,
+        int durationSeconds = 1,
+        int width = 320,
+        int height = 240,
+        int frameRate = 10)
     {
         var startInfo = new ProcessStartInfo
         {
@@ -143,7 +153,7 @@ public class ConvertIntegrationTests
         var args = new List<string>
         {
             "-y", "-v", "error",
-            "-f", "lavfi", "-i", $"testsrc=duration={durationSeconds}:size=320x240:rate=10",
+            "-f", "lavfi", "-i", $"testsrc=duration={durationSeconds}:size={width}x{height}:rate={frameRate}",
         };
         if (withAudio)
         {
