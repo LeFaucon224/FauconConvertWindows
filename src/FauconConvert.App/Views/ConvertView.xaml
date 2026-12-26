@@ -151,8 +151,16 @@
                 <StackPanel Margin="0,10,0,0">
                     <RadioButton GroupName="Format" Margin="0,0,0,6" Content="MP4"
                                  IsChecked="{Binding Format, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static models:OutputFormat.Mp4}}"/>
-                    <RadioButton GroupName="Format" Content="MOV"
+                    <RadioButton GroupName="Format" Margin="0,0,0,6" Content="MKV"
+                                 IsChecked="{Binding Format, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static models:OutputFormat.Mkv}}"/>
+                    <RadioButton GroupName="Format" Margin="0,0,0,6" Content="WebM"
+                                 IsChecked="{Binding Format, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static models:OutputFormat.WebM}}"/>
+                    <RadioButton GroupName="Format" Margin="0,0,0,6" Content="MOV"
                                  IsChecked="{Binding Format, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static models:OutputFormat.Mov}}"/>
+                    <RadioButton GroupName="Format" Margin="0,0,0,6" Content="AVI"
+                                 IsChecked="{Binding Format, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static models:OutputFormat.Avi}}"/>
+                    <RadioButton GroupName="Format" Content="GIF"
+                                 IsChecked="{Binding Format, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static models:OutputFormat.Gif}}"/>
                 </StackPanel>
 
                 <CheckBox Margin="0,16,0,0" Content="Conversion directe quand c'est possible"

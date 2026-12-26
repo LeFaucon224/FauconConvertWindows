@@ -37,12 +37,14 @@ public partial class ConvertViewModel : ObservableObject
 
     public bool HasJobs => Jobs.Count > 0;
 
-    // Seuls MP4 et MOV sont déjà pris en charge par CommandBuilder (étape 3) ;
-    // les autres formats arrivent à l'étape 5 du plan de développement.
     public static IReadOnlyList<EnumOption<OutputFormat>> FormatOptions { get; } =
     [
         new(OutputFormat.Mp4, "MP4"),
+        new(OutputFormat.Mkv, "MKV"),
+        new(OutputFormat.WebM, "WebM"),
         new(OutputFormat.Mov, "MOV"),
+        new(OutputFormat.Avi, "AVI"),
+        new(OutputFormat.Gif, "GIF"),
     ];
 
     public static IReadOnlyList<EnumOption<VideoResolution>> ResolutionOptions { get; } =

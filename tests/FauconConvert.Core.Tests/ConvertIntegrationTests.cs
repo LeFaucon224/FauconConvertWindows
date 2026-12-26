@@ -11,6 +11,47 @@ namespace FauconConvert.Core.Tests;
 /// scripts/get-ffmpeg.ps1. Se passe tout seul si FFmpeg n'est pas encore là.</summary>
 public class ConvertIntegrationTests
 {
+    [Theory]
+    [InlineData(OutputFormat.Mkv, "mkv")]
+    [InlineData(OutputFormat.WebM, "webm")]
+    [InlineData(OutputFormat.Avi, "avi")]
+    [InlineData(OutputFormat.Gif, "gif")]
+    public async Task EachFormatProducesARealFile(OutputFormat format, string expectedExtension)
+    {
+        if (!File.Exists(FFmpegLocator.FfmpegPath))
+        {
+            return;
+        }
+
+        var sourcePath = Path.Combine(Path.GetTempPath(), $"fc-source-{Guid.NewGuid():N}.mp4");
+        var outputPath = Path.Combine(Path.GetTempPath(), $"fc-sortie-{Guid.NewGuid():N}.{expectedExtension}");
+        try
+        {
+            await CreateTestVideoAsync(sourcePath, "libopenh264", withAudio: format != OutputFormat.Gif);
+
+            var probe = new FFprobeService();
+            var source = await probe.ProbeAsync(sourcePath);
+
+            // Forcer la recompression (plutôt que la copie directe) pour que
+            // le test exerce vraiment libvpx-vp9 / mpeg4 / la palette GIF.
+            var preset = new OutputPreset { Format = format, UseDirectCopyWhenPossible = false, VideoCodec = VideoCodecChoice.H264 };
+            var builder = new CommandBuilder(new EncoderDetector());
+            var plan = await builder.BuildConvertPlanAsync(source, preset, outputPath);
+            Assert.False(plan.IsDirectCopy);
+
+            using var runner = new FFmpegRunner();
+            await runner.RunAsync(plan.Arguments, source.Duration, _ => { });
+
+            Assert.True(File.Exists(outputPath));
+            Assert.True(new FileInfo(outputPath).Length > 0);
+        }
+        finally
+        {
+            File.Delete(sourcePath);
+            File.Delete(outputPath);
+        }
+    }
+
     [Fact]
     public async Task DirectCopyProducesAPlayableMp4WithTheSameDuration()
     {
