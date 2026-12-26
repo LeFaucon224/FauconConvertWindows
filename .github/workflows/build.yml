@@ -25,6 +25,24 @@ jobs:
       - name: Afficher la version de .NET
         run: dotnet --info
 
+      - name: Cache de FFmpeg
+        id: cache-ffmpeg
+        uses: actions/cache@v6
+        with:
+          path: vendor/ffmpeg
+          key: ffmpeg-${{ hashFiles('scripts/get-ffmpeg.ps1') }}
+
+      - name: Télécharger FFmpeg (vérifié par empreinte SHA-256)
+        run: .\scripts\get-ffmpeg.ps1
+
+      - name: Vérifier FFmpeg et ffprobe
+        run: |
+          & "vendor\ffmpeg\ffmpeg.exe" -version
+          if (& "vendor\ffmpeg\ffmpeg.exe" -version | Select-String -Pattern "--enable-gpl|--enable-nonfree") {
+            Write-Error "FFmpeg a été compilé avec une option GPL ou non libre"
+            exit 1
+          }
+
       - name: Restaurer les paquets
         run: dotnet restore FauconConvert.sln
 

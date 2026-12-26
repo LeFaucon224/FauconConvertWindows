@@ -25,4 +25,17 @@
     <Resource Include="Assets\icone-application.ico" />
   </ItemGroup>
 
+  <!-- FFmpeg et ffprobe (scripts\get-ffmpeg.ps1) : copiés à côté de
+       FauconConvert.exe, en développement comme à la publication. -->
+  <ItemGroup>
+    <None Include="..\..\vendor\ffmpeg\ffmpeg.exe" Condition="Exists('..\..\vendor\ffmpeg\ffmpeg.exe')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>ffmpeg.exe</Link>
+    </None>
+    <None Include="..\..\vendor\ffmpeg\ffprobe.exe" Condition="Exists('..\..\vendor\ffmpeg\ffprobe.exe')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Link>ffprobe.exe</Link>
+    </None>
+  </ItemGroup>
+
 </Project>
