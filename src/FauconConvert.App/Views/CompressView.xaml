@@ -118,13 +118,13 @@
                 <TextBlock Text="Niveau" FontWeight="SemiBold" Foreground="{DynamicResource FcText}"/>
                 <StackPanel Margin="0,10,0,0">
                     <RadioButton GroupName="Level" Margin="0,0,0,6" Content="Légère, presque la même image"
-                                 IsChecked="{Binding Level, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static models:CompressionLevel.Light}}"
+                                 IsChecked="{Binding Level, Mode=OneWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static models:CompressionLevel.Light}}"
                                  Command="{Binding SelectLevelCommand}" CommandParameter="{x:Static models:CompressionLevel.Light}"/>
                     <RadioButton GroupName="Level" Margin="0,0,0,6" Content="Équilibrée, bonne image"
-                                 IsChecked="{Binding Level, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static models:CompressionLevel.Balanced}}"
+                                 IsChecked="{Binding Level, Mode=OneWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static models:CompressionLevel.Balanced}}"
                                  Command="{Binding SelectLevelCommand}" CommandParameter="{x:Static models:CompressionLevel.Balanced}"/>
                     <RadioButton GroupName="Level" Content="Forte, pour envoyer par message"
-                                 IsChecked="{Binding Level, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static models:CompressionLevel.Strong}}"
+                                 IsChecked="{Binding Level, Mode=OneWay, Converter={StaticResource EnumToBoolConverter}, ConverterParameter={x:Static models:CompressionLevel.Strong}}"
                                  Command="{Binding SelectLevelCommand}" CommandParameter="{x:Static models:CompressionLevel.Strong}"/>
                 </StackPanel>
 
