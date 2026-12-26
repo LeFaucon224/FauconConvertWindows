@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FauconConvert.Core.Engine;
 using FauconConvert.Core.Models;
-using FauconConvert.Core.Storage;
+using FauconConvert.Core.Queue;
 using Microsoft.Win32;
 
 namespace FauconConvert.App.ViewModels;
@@ -18,8 +18,7 @@ public partial class ConvertViewModel : ObservableObject
 
     private readonly FFprobeService _ffprobe = new();
     private readonly EncoderDetector _encoderDetector = new();
-    private readonly CommandBuilder _commandBuilder;
-    private readonly Dictionary<Guid, FFmpegRunner> _runners = new();
+    private readonly JobQueue _queue;
 
     private OutputPreset _sharedPreset = new();
 
@@ -33,7 +32,7 @@ public partial class ConvertViewModel : ObservableObject
 
     public ConvertViewModel()
     {
-        _commandBuilder = new CommandBuilder(_encoderDetector);
+        _queue = new JobQueue(new CommandBuilder(_encoderDetector));
     }
 
     public bool HasJobs => Jobs.Count > 0;
@@ -168,6 +167,9 @@ public partial class ConvertViewModel : ObservableObject
     private static bool IsVideoFile(string path) =>
         AcceptedExtensions.Contains(Path.GetExtension(path).ToLowerInvariant());
 
+    /// <summary>RG6/RG7 : la file d'attente limite les conversions en même
+    /// temps, mais chaque vidéo tourne dans son propre processus ; l'échec de
+    /// l'une n'arrête pas les autres.</summary>
     [RelayCommand]
     private void ConvertAll()
     {
@@ -179,61 +181,37 @@ public partial class ConvertViewModel : ObservableObject
 
     private async Task RunJobAsync(ConvertJobViewModel jobViewModel)
     {
-        jobViewModel.State = new ConversionState.Waiting();
-
-        var preset = ((ConversionOperation.Convert)jobViewModel.Job.Operation).Preset;
-        var outputDirectory = OutputNamer.DefaultVideoOutputDirectory();
-        var finalPath = OutputNamer.AvailablePath(
-            jobViewModel.Job.Operation.BaseName(jobViewModel.Source),
-            preset.Format.FileExtension(),
-            outputDirectory);
-        var tempPath = OutputNamer.TemporaryPath(finalPath);
-
-        using var runner = new FFmpegRunner();
-        _runners[jobViewModel.Job.Id] = runner;
-
-        try
+        await foreach (var state in _queue.RunAsync(jobViewModel.Job))
         {
-            var plan = await _commandBuilder.BuildConvertPlanAsync(jobViewModel.Source, preset, tempPath);
-            jobViewModel.State = new ConversionState.Running(0);
-
-            await runner.RunAsync(plan.Arguments, jobViewModel.Source.Duration, progress =>
-            {
-                Application.Current?.Dispatcher.Invoke(() => jobViewModel.State = new ConversionState.Running(progress));
-            });
-
-            File.Move(tempPath, finalPath, overwrite: false);
-            jobViewModel.State = new ConversionState.Completed(finalPath);
-        }
-        catch (FFmpegCancelledException)
-        {
-            TryDelete(tempPath);
-            jobViewModel.State = new ConversionState.Cancelled();
-        }
-        catch (FFmpegNotFoundException ex)
-        {
-            TryDelete(tempPath);
-            jobViewModel.State = new ConversionState.Failed(ex.Message);
-        }
-        catch (Exception ex)
-        {
-            TryDelete(tempPath);
-            var detail = ex is FFmpegFailedException failed ? failed.Message : ex.Message;
-            jobViewModel.State = new ConversionState.Failed(
-                $"La conversion a échoué. Réessayez avec un autre codec.\n\nDétails : {detail}");
-        }
-        finally
-        {
-            _runners.Remove(jobViewModel.Job.Id);
+            var capturedState = state;
+            Application.Current?.Dispatcher.Invoke(() => jobViewModel.State = capturedState);
         }
     }
 
     [RelayCommand]
     private void CancelJob(ConvertJobViewModel? jobViewModel)
     {
-        if (jobViewModel is not null && _runners.TryGetValue(jobViewModel.Job.Id, out var runner))
+        if (jobViewModel is not null)
         {
-            runner.Cancel();
+            _queue.Cancel(jobViewModel.Job.Id);
+        }
+    }
+
+    [RelayCommand]
+    private void PauseJob(ConvertJobViewModel? jobViewModel)
+    {
+        if (jobViewModel is not null)
+        {
+            _queue.Pause(jobViewModel.Job.Id);
+        }
+    }
+
+    [RelayCommand]
+    private void ResumeJob(ConvertJobViewModel? jobViewModel)
+    {
+        if (jobViewModel is not null)
+        {
+            _queue.Resume(jobViewModel.Job.Id);
         }
     }
 
@@ -263,20 +241,5 @@ public partial class ConvertViewModel : ObservableObject
         }
 
         Process.Start("explorer.exe", $"/select,\"{path}\"");
-    }
-
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-        }
-        catch
-        {
-            // Pas grave si le fichier temporaire ne peut pas être supprimé tout de suite.
-        }
     }
 }

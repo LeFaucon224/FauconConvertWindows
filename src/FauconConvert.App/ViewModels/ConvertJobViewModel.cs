@@ -51,6 +51,12 @@ public partial class ConvertJobViewModel : ObservableObject
 
     public bool IsRunning => State is ConversionState.Running or ConversionState.Waiting;
 
+    public bool ShowsProgressBar => State is ConversionState.Running or ConversionState.Paused;
+
+    public bool CanPause => State is ConversionState.Running;
+
+    public bool CanResume => State is ConversionState.Paused;
+
     public bool IsCompleted => State is ConversionState.Completed;
 
     public string? CompletedPath => State is ConversionState.Completed completed ? completed.OutputPath : null;
@@ -64,6 +70,9 @@ public partial class ConvertJobViewModel : ObservableObject
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(ProgressValue));
         OnPropertyChanged(nameof(IsRunning));
+        OnPropertyChanged(nameof(ShowsProgressBar));
+        OnPropertyChanged(nameof(CanPause));
+        OnPropertyChanged(nameof(CanResume));
         OnPropertyChanged(nameof(IsCompleted));
         OnPropertyChanged(nameof(CompletedPath));
         OnPropertyChanged(nameof(FailureMessage));

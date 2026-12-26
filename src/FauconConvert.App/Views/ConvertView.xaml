@@ -83,7 +83,7 @@
                                             </TextBlock>
                                             <ProgressBar Margin="0,8,0,0" Height="6" Minimum="0" Maximum="1"
                                                          Value="{Binding ProgressValue, Mode=OneWay}"
-                                                         Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                         Visibility="{Binding ShowsProgressBar, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                             <TextBlock Margin="0,6,0,0" Foreground="{DynamicResource FcError}" TextWrapping="Wrap"
                                                        FontSize="12" Text="{Binding FailureMessage}"
                                                        Visibility="{Binding FailureMessage, Converter={StaticResource NullToVisibilityConverter}}"/>
@@ -92,6 +92,14 @@
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding StatusText}" Margin="0,0,14,0" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource FcTextSecondary}" FontWeight="SemiBold"/>
+                                            <Button Content="Pause" Style="{DynamicResource FcSecondaryButton}"
+                                                    Command="{Binding DataContext.PauseJobCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanPause, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                            <Button Content="Reprendre" Style="{DynamicResource FcSecondaryButton}"
+                                                    Command="{Binding DataContext.ResumeJobCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Visibility="{Binding CanResume, Converter={StaticResource BoolToVisibilityConverter}}"/>
                                             <Button Content="Annuler" Style="{DynamicResource FcSecondaryButton}"
                                                     Command="{Binding DataContext.CancelJobCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                     CommandParameter="{Binding}"
