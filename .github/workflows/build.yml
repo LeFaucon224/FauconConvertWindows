@@ -41,3 +41,19 @@ jobs:
           name: tests
           path: tests/FauconConvert.Core.Tests/TestResults/**/*.trx
           retention-days: 30
+
+      - name: Fabriquer un dossier prêt à lancer (.NET inclus, pour essayer sans rien installer)
+        run: |
+          dotnet publish src/FauconConvert.App/FauconConvert.App.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=false `
+            --output publish/FauconConvert
+
+      - name: Publier le dossier à essayer
+        uses: actions/upload-artifact@v7
+        with:
+          name: FauconConvert-essai-win-x64
+          path: publish/FauconConvert
+          retention-days: 30
