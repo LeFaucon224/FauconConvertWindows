@@ -57,3 +57,47 @@ jobs:
           name: FauconConvert-essai-win-x64
           path: publish/FauconConvert
           retention-days: 30
+
+      - name: Essayer de lancer la fenêtre (le PC de test, faute de mieux)
+        shell: pwsh
+        run: |
+          $exe = "publish/FauconConvert/FauconConvert.exe"
+          $proc = Start-Process -FilePath $exe -PassThru `
+            -RedirectStandardOutput "launch-stdout.log" `
+            -RedirectStandardError "launch-stderr.log"
+
+          Start-Sleep -Seconds 6
+          $stillRunning = Get-Process -Id $proc.Id -ErrorAction SilentlyContinue
+
+          if ($null -eq $stillRunning) {
+            Write-Host "::error::L'application s'est arrêtée toute seule juste après le lancement."
+            Write-Host "Code de sortie : $($proc.ExitCode)"
+            Write-Host "--- Sortie standard ---"
+            Get-Content "launch-stdout.log" -ErrorAction SilentlyContinue
+            Write-Host "--- Erreurs ---"
+            Get-Content "launch-stderr.log" -ErrorAction SilentlyContinue
+            Write-Host "--- Journal des événements Windows (Application), 2 dernières minutes ---"
+            Get-WinEvent -LogName Application -MaxEvents 30 |
+              Where-Object { $_.TimeCreated -gt (Get-Date).AddMinutes(-2) } |
+              Format-List TimeCreated, ProviderName, Id, LevelDisplayName, Message
+            exit 1
+          }
+
+          Write-Host "L'application tourne toujours après 6 secondes (PID $($proc.Id))."
+          $title = $stillRunning.MainWindowTitle
+          Write-Host "Titre de la fenêtre principale : '$title'"
+          if ([string]::IsNullOrWhiteSpace($title)) {
+            Write-Host "::warning::Le processus tourne, mais aucune fenêtre visible n'a de titre."
+          }
+          Stop-Process -Id $proc.Id -Force
+
+      - name: Publier les journaux de lancement
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: launch-logs
+          path: |
+            launch-stdout.log
+            launch-stderr.log
+          retention-days: 30
+          if-no-files-found: ignore
