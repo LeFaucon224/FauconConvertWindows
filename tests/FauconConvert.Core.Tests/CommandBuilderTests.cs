@@ -136,4 +136,95 @@ public class CommandBuilderTests
         Assert.Contains("-c:v", plan.Arguments);
         Assert.Contains("aac", plan.Arguments);
     }
+
+    [Fact]
+    public async Task CompressPlanTargetsTheEstimatedBitrateAndKeepsTheSameContainer()
+    {
+        var file = MakeFile();
+        var preset = new CompressionPreset { Level = CompressionLevel.Strong };
+
+        var plan = await MakeBuilder().BuildCompressPlanAsync(file, preset, @"C:\sortie\clip.mov");
+
+        Assert.False(plan.IsDirectCopy);
+        Assert.Contains("-b:v", plan.Arguments);
+        Assert.Contains("aac", plan.Arguments); // le son d'origine est reconverti en AAC, pas copié
+        Assert.Contains(@"C:\sortie\clip.mov", plan.Arguments);
+    }
+
+    [Fact]
+    public async Task CompressPlanAppliesTheRequestedResolutionScale()
+    {
+        var file = MakeFile(height: 2160);
+        var preset = new CompressionPreset { Level = CompressionLevel.Balanced, Resolution = VideoResolution.Hd };
+
+        var plan = await MakeBuilder().BuildCompressPlanAsync(file, preset, @"C:\sortie\clip.mov");
+
+        Assert.Contains("-vf", plan.Arguments);
+        Assert.Contains(plan.Arguments, arg => arg.Contains("scale"));
+    }
+
+    [Fact]
+    public async Task FastTrimCopiesWithoutRecompressing()
+    {
+        var file = MakeFile();
+        var preset = new TrimPreset { Range = (5, 15), CutType = TrimCutType.Fast };
+
+        var plan = await MakeBuilder().BuildTrimPlanAsync(file, preset, @"C:\sortie\extrait.mp4");
+
+        Assert.True(plan.IsDirectCopy);
+        Assert.Contains("copy", plan.Arguments);
+        Assert.Contains("5", plan.Arguments);
+        Assert.Contains("15", plan.Arguments);
+    }
+
+    [Fact]
+    public async Task PreciseTrimRecompresses()
+    {
+        var file = MakeFile();
+        var preset = new TrimPreset { Range = (5, 15), CutType = TrimCutType.Precise };
+
+        var plan = await MakeBuilder().BuildTrimPlanAsync(file, preset, @"C:\sortie\extrait.mp4");
+
+        Assert.False(plan.IsDirectCopy);
+        Assert.Contains("-c:v", plan.Arguments);
+    }
+
+    [Fact]
+    public async Task MergePlanConcatenatesDirectlyWhenSourcesMatch()
+    {
+        var first = MakeFile();
+        var second = MakeFile();
+        var preset = new MergePreset();
+        var concatListPath = Path.Combine(Path.GetTempPath(), $"faucon-test-{Guid.NewGuid():N}.txt");
+
+        try
+        {
+            var plan = await MakeBuilder().BuildMergePlanAsync(
+                [first, second], preset, @"C:\sortie\fusion.mp4", concatListPath);
+
+            Assert.True(plan.IsDirectCopy);
+            Assert.Contains("concat", plan.Arguments);
+            Assert.Contains("copy", plan.Arguments);
+            Assert.True(File.Exists(concatListPath));
+        }
+        finally
+        {
+            File.Delete(concatListPath);
+        }
+    }
+
+    [Fact]
+    public async Task MergePlanRecompressesAndScalesWhenSourcesDiffer()
+    {
+        var first = MakeFile(height: 1080);
+        var second = MakeFile(height: 720);
+        var preset = new MergePreset { Resolution = VideoResolution.FullHd };
+
+        var plan = await MakeBuilder().BuildMergePlanAsync(
+            [first, second], preset, @"C:\sortie\fusion.mp4", @"C:\sortie\liste.txt");
+
+        Assert.False(plan.IsDirectCopy);
+        Assert.Contains("-filter_complex", plan.Arguments);
+        Assert.Contains(plan.Arguments, arg => arg.Contains("concat=n=2"));
+    }
 }

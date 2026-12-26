@@ -1,4 +1,6 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using FauconConvert.Core.Engine;
 using FauconConvert.Core.Models;
 
 namespace FauconConvert.App.ViewModels;
@@ -23,6 +25,14 @@ public partial class ConvertJobViewModel : ObservableObject
     {
         Job = job;
         state = job.State;
+    }
+
+    /// <summary>À utiliser plutôt que de modifier Job.Operation directement :
+    /// prévient l'affichage (taille estimée, par exemple) du changement.</summary>
+    public void UpdateOperation(ConversionOperation operation)
+    {
+        Job.Operation = operation;
+        OnPropertyChanged(nameof(EstimatedSizeText));
     }
 
     public bool IsIdle => State is null or ConversionState.Cancelled or ConversionState.Failed;
@@ -62,6 +72,27 @@ public partial class ConvertJobViewModel : ObservableObject
     public string? CompletedPath => State is ConversionState.Completed completed ? completed.OutputPath : null;
 
     public string? FailureMessage => State is ConversionState.Failed failed ? failed.Message : null;
+
+    /// <summary>Taille estimée après compression (si l'opération est une
+    /// compression), sinon la taille d'origine.</summary>
+    public string EstimatedSizeText => Job.Operation is ConversionOperation.Compress compress
+        ? FormatFileSize(CompressionEstimator.EstimatedOutputSize(Source, compress.Preset))
+        : Source.FileSizeText;
+
+    private static string FormatFileSize(long bytes)
+    {
+        string[] units = ["o", "Ko", "Mo", "Go", "To"];
+        double size = bytes;
+        var unitIndex = 0;
+        while (size >= 1000 && unitIndex < units.Length - 1)
+        {
+            size /= 1000;
+            unitIndex++;
+        }
+
+        var format = unitIndex == 0 ? "0" : "0.#";
+        return $"{size.ToString(format, CultureInfo.InvariantCulture)} {units[unitIndex]}";
+    }
 
     partial void OnStateChanged(ConversionState? value)
     {

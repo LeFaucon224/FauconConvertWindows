@@ -24,9 +24,9 @@ public partial class MainViewModel : ObservableObject
         _screenViewModels = new Dictionary<NavigationItem, object>
         {
             [NavigationItem.Convert] = new ConvertViewModel(),
-            [NavigationItem.Compress] = new PlaceholderViewModel("Compresser"),
-            [NavigationItem.Trim] = new PlaceholderViewModel("Découper"),
-            [NavigationItem.Merge] = new PlaceholderViewModel("Fusionner"),
+            [NavigationItem.Compress] = new CompressViewModel(),
+            [NavigationItem.Trim] = new TrimViewModel(),
+            [NavigationItem.Merge] = new MergeViewModel(),
             [NavigationItem.ExtractAudio] = new ExtractAudioViewModel(),
             [NavigationItem.RemoveAudio] = new RemoveAudioViewModel(),
             [NavigationItem.History] = new PlaceholderViewModel("Historique"),

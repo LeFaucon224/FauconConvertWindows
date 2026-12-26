@@ -38,6 +38,15 @@
             <DataTemplate DataType="{x:Type vm:RemoveAudioViewModel}">
                 <views:RemoveAudioView/>
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:CompressViewModel}">
+                <views:CompressView/>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:TrimViewModel}">
+                <views:TrimView/>
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:MergeViewModel}">
+                <views:MergeView/>
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

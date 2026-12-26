@@ -129,13 +129,20 @@ public sealed class JobQueue(CommandBuilder commandBuilder, int? maxConcurrent =
                     CommandBuilder.BuildAudioPlan(job.Source, extract.Preset, extract.TrimRange, tempPath),
                 ConversionOperation.RemoveAudio =>
                     CommandBuilder.BuildRemoveAudioPlan(job.Source, tempPath),
+                ConversionOperation.Compress compress =>
+                    await commandBuilder.BuildCompressPlanAsync(job.Source, compress.Preset, tempPath, cancellationToken),
+                ConversionOperation.Trim trim =>
+                    await commandBuilder.BuildTrimPlanAsync(job.Source, trim.Preset, tempPath, cancellationToken),
                 _ => throw new InvalidOperationException("Opération inconnue."),
             };
             writer.TryWrite(new ConversionState.Running(0));
 
-            var expectedDuration = job.Operation is ConversionOperation.ExtractAudio { TrimRange: { } trimRange }
-                ? trimRange.End - trimRange.Start
-                : job.Source.Duration;
+            var expectedDuration = job.Operation switch
+            {
+                ConversionOperation.ExtractAudio { TrimRange: { } audioTrimRange } => audioTrimRange.End - audioTrimRange.Start,
+                ConversionOperation.Trim trim => trim.Preset.Range.End - trim.Preset.Range.Start,
+                _ => job.Source.Duration,
+            };
 
             await runner.RunAsync(
                 plan.Arguments,

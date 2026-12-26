@@ -1,0 +1,140 @@
+<UserControl x:Class="FauconConvert.App.Views.MergeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:FauconConvert.Core.Models;assembly=FauconConvert.Core"
+             AllowDrop="True"
+             Drop="OnDrop">
+    <Grid Background="{DynamicResource FcCenterBackground}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="28,24,28,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="Fusionner" Style="{DynamicResource FcTitle}"/>
+                <Button Grid.Column="1" Content="Ajouter des vidéos" Style="{DynamicResource FcSecondaryButton}"
+                        Command="{Binding ChooseVideosCommand}" VerticalAlignment="Top"
+                        Visibility="{Binding HasSources, Converter={StaticResource BoolToVisibilityConverter}}"/>
+            </Grid>
+
+            <Grid Grid.Row="1" Margin="28,0,28,16">
+                <Border BorderBrush="{DynamicResource FcFieldBorder}" BorderThickness="1.5" CornerRadius="10"
+                        Visibility="{Binding HasSources, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Text="Glissez au moins deux vidéos ici" FontSize="24" FontWeight="Bold"
+                                   Foreground="{DynamicResource FcText}" HorizontalAlignment="Center"/>
+                        <TextBlock Margin="0,8,0,0" Text="Elles seront assemblées dans l'ordre choisi."
+                                   Foreground="{DynamicResource FcTextSecondary}" HorizontalAlignment="Center"/>
+                        <Button Margin="0,18,0,0" Content="Choisir des vidéos" Style="{DynamicResource FcPrimaryButton}"
+                                HorizontalAlignment="Center" Command="{Binding ChooseVideosCommand}"/>
+                    </StackPanel>
+                </Border>
+
+                <ScrollViewer Visibility="{Binding HasSources, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <ItemsControl ItemsSource="{Binding Sources}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type models:MediaFile}">
+                                <Border CornerRadius="8" Background="{DynamicResource FcCenterBackground}"
+                                        BorderBrush="{DynamicResource FcBorder}" BorderThickness="1"
+                                        Padding="16" Margin="0,0,0,10">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource FcText}"/>
+                                            <TextBlock Margin="0,2,0,0" FontSize="13" Foreground="{DynamicResource FcTextSecondary}">
+                                                <Run Text="{Binding ResolutionText, Mode=OneWay}"/>
+                                                <Run Text=" · "/>
+                                                <Run Text="{Binding DurationText, Mode=OneWay}"/>
+                                            </TextBlock>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="▲" Width="32" Style="{DynamicResource FcSecondaryButton}"
+                                                    Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}"/>
+                                            <Button Content="▼" Width="32" Margin="6,0,0,0" Style="{DynamicResource FcSecondaryButton}"
+                                                    Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}"/>
+                                            <Button Content="Retirer" Margin="10,0,0,0" Style="{DynamicResource FcSecondaryButton}"
+                                                    Command="{Binding DataContext.RemoveSourceCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+
+            <Border Grid.Row="2" BorderBrush="{DynamicResource FcBorder}" BorderThickness="0,1,0,0"
+                    Visibility="{Binding HasSources, Converter={StaticResource BoolToVisibilityConverter}}">
+                <Grid Margin="28,16,28,16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Foreground="{DynamicResource FcTextSecondary}">
+                            <Run Text="Enregistrer dans "/>
+                            <Run Text="Vidéos › Convertis" FontWeight="SemiBold" Foreground="{DynamicResource FcText}"/>
+                        </TextBlock>
+                        <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource FcError}" TextWrapping="Wrap"
+                                   Text="{Binding FailureMessage}"
+                                   Visibility="{Binding FailureMessage, Converter={StaticResource NullToVisibilityConverter}}"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                        <TextBlock Text="{Binding StatusText}" Margin="0,0,14,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource FcTextSecondary}"/>
+                        <Button Content="Annuler" Style="{DynamicResource FcSecondaryButton}" Margin="0,0,10,0"
+                                Command="{Binding CancelCommand}"
+                                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        <Button Content="Afficher dans l'Explorateur" Style="{DynamicResource FcSecondaryButton}" Margin="0,0,10,0"
+                                Command="{Binding RevealInExplorerCommand}" CommandParameter="{Binding CompletedPath}"
+                                Visibility="{Binding CompletedPath, Converter={StaticResource NullToVisibilityConverter}}"/>
+                        <Button Content="Fusionner" Style="{DynamicResource FcPrimaryButton}" Command="{Binding MergeCommand}"
+                                IsEnabled="{Binding CanMerge}"
+                                Visibility="{Binding IsBusy, Converter={StaticResource InverseBoolToVisibilityConverter}}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Border Grid.Column="1" Width="280" BorderBrush="{DynamicResource FcBorder}" BorderThickness="1,0,0,0"
+                Background="{DynamicResource FcSettingsBackground}"
+                Visibility="{Binding HasSources, Converter={StaticResource BoolToVisibilityConverter}}">
+            <StackPanel Margin="20">
+                <TextBlock Text="Nom du fichier" FontWeight="SemiBold" Foreground="{DynamicResource FcText}"/>
+                <TextBox Margin="0,10,0,0" Text="{Binding OutputName, UpdateSourceTrigger=PropertyChanged}"/>
+
+                <TextBlock Margin="0,16,0,6" Text="Format" FontWeight="SemiBold" Foreground="{DynamicResource FcText}"/>
+                <ComboBox ItemsSource="{Binding FormatOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                          SelectedValue="{Binding Format}"/>
+
+                <TextBlock Margin="0,16,0,6" Text="Résolution" FontWeight="SemiBold" Foreground="{DynamicResource FcText}"/>
+                <ComboBox ItemsSource="{Binding ResolutionOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                          SelectedValue="{Binding Resolution}"/>
+
+                <TextBlock Margin="0,16,0,6" Text="Codec vidéo" FontWeight="SemiBold" Foreground="{DynamicResource FcText}"/>
+                <ComboBox ItemsSource="{Binding CodecOptions}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                          SelectedValue="{Binding VideoCodec}"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

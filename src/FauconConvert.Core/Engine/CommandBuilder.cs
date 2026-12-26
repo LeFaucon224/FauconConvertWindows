@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using FauconConvert.Core.Models;
 
 namespace FauconConvert.Core.Engine;
@@ -359,6 +360,175 @@ public sealed class CommandBuilder(EncoderDetector encoderDetector)
 
         args.Add(outputPath);
         return new FFmpegPlan(args, false);
+    }
+
+    /// <summary>Compresser : un niveau ou une taille maximale, convertis en
+    /// débit vidéo visé par CompressionEstimator. Le conteneur de sortie
+    /// reste celui d'origine.</summary>
+    public async Task<FFmpegPlan> BuildCompressPlanAsync(
+        MediaFile source,
+        CompressionPreset preset,
+        string outputPath,
+        CancellationToken cancellationToken = default)
+    {
+        var bitrateBits = CompressionEstimator.TargetVideoBitrateBitsPerSecond(source, preset);
+        var bitrateString = ((long)bitrateBits).ToString(CultureInfo.InvariantCulture);
+
+        var args = new List<string> { "-y", "-i", source.Path, "-map", "0:v:0" };
+        if (source.HasAudio)
+        {
+            args.Add("-map");
+            args.Add("0:a?");
+        }
+
+        var encoder = await ResolveEncoderAsync(preset.VideoCodec, cancellationToken);
+        args.AddRange(["-c:v", encoder, "-b:v", bitrateString]);
+        args.Add("-pix_fmt");
+        args.Add(encoder == "libopenh264" ? "yuv420p" : "nv12");
+
+        if (preset.VideoCodec == VideoCodecChoice.H265 && encoder != "libopenh264")
+        {
+            args.AddRange(["-tag:v", "hvc1"]);
+        }
+
+        if (ScaleFilter(source, preset.Resolution) is { } scale)
+        {
+            args.Add("-vf");
+            args.Add(scale);
+        }
+
+        if (source.HasAudio)
+        {
+            args.AddRange(["-c:a", "aac", "-b:a", "256k"]);
+        }
+
+        args.AddRange(["-movflags", "+faststart", outputPath]);
+        return new FFmpegPlan(args, false);
+    }
+
+    /// <summary>Découper : rapide (coupe à l'image clé, sans recompression)
+    /// ou précise (recompression pour une coupe à l'image exacte).</summary>
+    public async Task<FFmpegPlan> BuildTrimPlanAsync(
+        MediaFile source,
+        TrimPreset preset,
+        string outputPath,
+        CancellationToken cancellationToken = default)
+    {
+        var start = preset.Range.Start.ToString(CultureInfo.InvariantCulture);
+        var end = preset.Range.End.ToString(CultureInfo.InvariantCulture);
+
+        if (preset.CutType == TrimCutType.Fast)
+        {
+            var fastArgs = new List<string> { "-y", "-ss", start, "-to", end, "-i", source.Path, "-map", "0", "-c", "copy", outputPath };
+            return new FFmpegPlan(fastArgs, true);
+        }
+
+        var args = new List<string> { "-y", "-i", source.Path, "-ss", start, "-to", end, "-map", "0:v:0" };
+        if (source.HasAudio)
+        {
+            args.Add("-map");
+            args.Add("0:a?");
+        }
+
+        var encoder = await ResolveEncoderAsync(VideoCodecChoice.H264, cancellationToken);
+        var targetHeight = EffectiveHeight(source, VideoResolution.Original);
+
+        args.AddRange(["-c:v", encoder]);
+        args.Add("-pix_fmt");
+        args.Add(encoder == "libopenh264" ? "yuv420p" : "nv12");
+        args.AddRange(["-b:v", Bitrate(targetHeight)]);
+
+        if (source.HasAudio)
+        {
+            args.AddRange(["-c:a", "aac", "-b:a", "256k"]);
+        }
+
+        args.AddRange(["-movflags", "+faststart", outputPath]);
+        return new FFmpegPlan(args, false);
+    }
+
+    /// <summary>Fusionner : assemblage direct (concat demuxer) si même codec,
+    /// taille et cadence, sinon recompression à la taille de la première
+    /// vidéo (avec bandes noires si besoin) via un filtre concat.</summary>
+    public async Task<FFmpegPlan> BuildMergePlanAsync(
+        IReadOnlyList<MediaFile> sources,
+        MergePreset preset,
+        string outputPath,
+        string concatListPath,
+        CancellationToken cancellationToken = default)
+    {
+        if (MergeCompatibility.CanConcatenateDirectly(sources))
+        {
+            var listContent = string.Join(
+                '\n', sources.Select(source => $"file '{source.Path.Replace("'", "'\\''")}'"));
+            await File.WriteAllTextAsync(concatListPath, listContent, cancellationToken);
+            var directArgs = new List<string> { "-y", "-f", "concat", "-safe", "0", "-i", concatListPath, "-c", "copy", outputPath };
+            return new FFmpegPlan(directArgs, true);
+        }
+
+        var targetHeight = preset.Resolution.TargetHeight() ?? (sources.Count > 0 ? sources[0].Height : 1080);
+        var targetWidth = EvenWidth(targetHeight, sources.Count > 0 ? sources[0] : null);
+
+        var args = new List<string> { "-y" };
+        foreach (var source in sources)
+        {
+            args.Add("-i");
+            args.Add(source.Path);
+        }
+
+        var filterParts = new List<string>();
+        var concatInputs = new StringBuilder();
+        for (var index = 0; index < sources.Count; index++)
+        {
+            var source = sources[index];
+            filterParts.Add(
+                $"[{index}:v]scale={targetWidth}:{targetHeight}:force_original_aspect_ratio=decrease," +
+                $"pad={targetWidth}:{targetHeight}:(ow-iw)/2:(oh-ih)/2,setsar=1[v{index}]");
+            concatInputs.Append($"[v{index}]");
+
+            if (source.HasAudio)
+            {
+                concatInputs.Append($"[{index}:a]");
+            }
+            else
+            {
+                var durationText = source.Duration.ToString(CultureInfo.InvariantCulture);
+                filterParts.Add($"anullsrc=channel_layout=stereo:sample_rate=48000:d={durationText}[silence{index}]");
+                concatInputs.Append($"[silence{index}]");
+            }
+        }
+
+        filterParts.Add($"{concatInputs}concat=n={sources.Count}:v=1:a=1[outv][outa]");
+
+        args.Add("-filter_complex");
+        args.Add(string.Join(';', filterParts));
+        args.AddRange(["-map", "[outv]", "-map", "[outa]"]);
+
+        var encoder = await ResolveEncoderAsync(preset.VideoCodec, cancellationToken);
+        args.AddRange(["-c:v", encoder]);
+        args.Add("-pix_fmt");
+        args.Add(encoder == "libopenh264" ? "yuv420p" : "nv12");
+
+        if (preset.VideoCodec == VideoCodecChoice.H265 && encoder != "libopenh264")
+        {
+            args.AddRange(["-tag:v", "hvc1"]);
+        }
+
+        args.AddRange(["-b:v", Bitrate(targetHeight), "-c:a", "aac", "-b:a", "256k"]);
+        args.AddRange(["-movflags", "+faststart", outputPath]);
+        return new FFmpegPlan(args, false);
+    }
+
+    private static int EvenWidth(int height, MediaFile? matching)
+    {
+        if (matching is null || matching.Height <= 0)
+        {
+            return height * 16 / 9;
+        }
+
+        var ratio = (double)matching.Width / matching.Height;
+        var width = (int)Math.Round(height * ratio);
+        return width % 2 == 0 ? width : width + 1;
     }
 
     private async Task<string> ResolveEncoderAsync(VideoCodecChoice codec, CancellationToken cancellationToken)
