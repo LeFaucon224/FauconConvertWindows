@@ -128,7 +128,7 @@
                             Command="{Binding ConvertAllCommand}">
                         <TextBlock>
                             <Run Text="Convertir en "/>
-                            <Run Text="{Binding FormatTitle}"/>
+                            <Run Text="{Binding FormatTitle, Mode=OneWay}"/>
                         </TextBlock>
                     </Button>
                 </Grid>
