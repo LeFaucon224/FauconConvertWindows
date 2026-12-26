@@ -107,6 +107,55 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($title)) {
             Write-Host "::warning::Le processus tourne, mais aucune fenêtre visible n'a de titre."
           }
+
+          # Clique sur chaque écran du menu (UI Automation) : certains écrans
+          # ne sont construits qu'à la navigation, donc rien ne les vérifie
+          # avant ce moment, même si la fenêtre s'est ouverte normalement.
+          Add-Type -AssemblyName UIAutomationClient
+          Add-Type -AssemblyName UIAutomationTypes
+
+          $root = [System.Windows.Automation.AutomationElement]::RootElement
+          $pidCondition = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $proc.Id)
+
+          $window = $null
+          for ($i = 0; $i -lt 10; $i++) {
+            $window = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidCondition)
+            if ($window) { break }
+            Start-Sleep -Milliseconds 500
+          }
+
+          if ($null -eq $window) {
+            Write-Host "::warning::Fenêtre introuvable via UI Automation, écrans non testés un par un."
+          } else {
+            $buttonCondition = New-Object System.Windows.Automation.PropertyCondition(
+              [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+              [System.Windows.Automation.ControlType]::Button)
+            $buttons = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $buttonCondition)
+
+            $screens = @("Convertir", "Compresser", "Découper", "Fusionner", "Extraire le son", "Retirer le son", "Historique", "Réglages")
+            foreach ($screen in $screens) {
+              $target = $buttons | Where-Object { $_.Current.Name -eq $screen } | Select-Object -First 1
+              if ($null -eq $target) {
+                Write-Host "::warning::Bouton de menu introuvable : '$screen' (pas testé)."
+                continue
+              }
+
+              $invokePattern = $target.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+              $invokePattern.Invoke()
+              Start-Sleep -Milliseconds 800
+
+              if ($null -eq (Get-Process -Id $proc.Id -ErrorAction SilentlyContinue)) {
+                Write-Host "::error::L'application a planté en ouvrant l'écran '$screen'."
+                Write-Host "--- Erreurs ---"
+                Get-Content "launch-stderr.log" -ErrorAction SilentlyContinue
+                exit 1
+              }
+
+              Write-Host "Écran '$screen' ouvert sans plantage."
+            }
+          }
+
           Stop-Process -Id $proc.Id -Force
 
       - name: Publier les journaux de lancement

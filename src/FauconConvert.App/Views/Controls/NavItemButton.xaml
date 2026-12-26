@@ -5,7 +5,8 @@
     <Button Background="Transparent" BorderThickness="0" Height="40" Cursor="Hand"
             HorizontalContentAlignment="Stretch" Focusable="True"
             Command="{Binding Command, ElementName=Root}"
-            CommandParameter="{Binding CommandParameter, ElementName=Root}">
+            CommandParameter="{Binding CommandParameter, ElementName=Root}"
+            AutomationProperties.Name="{Binding Title, ElementName=Root}">
         <Button.Template>
             <ControlTemplate TargetType="Button">
                 <ContentPresenter/>
