@@ -1,0 +1,41 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Colors.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+
+    <FontFamily x:Key="FcFontFamily">Segoe UI Variable, Segoe UI</FontFamily>
+
+    <Style x:Key="FcTitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource FcFontFamily}"/>
+        <Setter Property="FontSize" Value="20"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{StaticResource FcText}"/>
+    </Style>
+
+    <Style x:Key="FcSubtitle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource FcFontFamily}"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Foreground" Value="{StaticResource FcTextSecondary}"/>
+    </Style>
+
+    <Style x:Key="FcBody" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource FcFontFamily}"/>
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="Foreground" Value="{StaticResource FcText}"/>
+    </Style>
+
+    <Style x:Key="FcDetail" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource FcFontFamily}"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{StaticResource FcTextSecondary}"/>
+    </Style>
+
+    <Style x:Key="FcLabel" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource FcFontFamily}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{StaticResource FcTextSecondary}"/>
+    </Style>
+
+</ResourceDictionary>

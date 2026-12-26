@@ -1,0 +1,19 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <SolidColorBrush x:Key="FcBlue" Color="#1F5FD6"/>
+    <SolidColorBrush x:Key="FcBlueLight" Color="#E6EEFC"/>
+    <SolidColorBrush x:Key="FcText" Color="#1B1F27"/>
+    <SolidColorBrush x:Key="FcTextSecondary" Color="#5C6473"/>
+    <SolidColorBrush x:Key="FcTextSecondaryMenu" Color="#505867"/>
+    <SolidColorBrush x:Key="FcWindowBackground" Color="#F0F3F8"/>
+    <SolidColorBrush x:Key="FcMenuSelected" Color="#DFE6F1"/>
+    <SolidColorBrush x:Key="FcCenterBackground" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="FcSettingsBackground" Color="#F9FAFC"/>
+    <SolidColorBrush x:Key="FcBorder" Color="#E1E6ED"/>
+    <SolidColorBrush x:Key="FcFieldBorder" Color="#C9D0DB"/>
+    <SolidColorBrush x:Key="FcFieldBorderBottom" Color="#7F8898"/>
+    <SolidColorBrush x:Key="FcSuccess" Color="#1B7340"/>
+    <SolidColorBrush x:Key="FcError" Color="#B3261E"/>
+
+</ResourceDictionary>

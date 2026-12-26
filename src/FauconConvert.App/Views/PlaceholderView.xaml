@@ -1,0 +1,21 @@
+<UserControl x:Class="FauconConvert.App.Views.PlaceholderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Background="{DynamicResource FcCenterBackground}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="28,24,28,16">
+            <TextBlock Text="{Binding Title}" Style="{DynamicResource FcTitle}"/>
+            <TextBlock Text="Bientôt disponible" Style="{DynamicResource FcSubtitle}" Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <Border Grid.Row="0" BorderBrush="{DynamicResource FcBorder}" BorderThickness="0,0,0,1" VerticalAlignment="Bottom"/>
+
+        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Text="{Binding Message}" Style="{DynamicResource FcDetail}" HorizontalAlignment="Center"/>
+        </StackPanel>
+    </Grid>
+</UserControl>
