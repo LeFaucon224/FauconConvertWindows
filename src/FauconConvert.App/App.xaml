@@ -3,8 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:FauconConvert.App.ViewModels"
              xmlns:views="clr-namespace:FauconConvert.App.Views"
-             xmlns:conv="clr-namespace:FauconConvert.App.Converters"
-             StartupUri="Views/MainWindow.xaml">
+             xmlns:conv="clr-namespace:FauconConvert.App.Converters">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>

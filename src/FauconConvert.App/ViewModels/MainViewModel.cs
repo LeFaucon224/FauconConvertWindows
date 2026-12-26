@@ -41,6 +41,17 @@ public partial class MainViewModel : ObservableObject
     /// avant de quitter si c'est le cas.)</summary>
     public bool HasActiveWork() => _screenViewModels.Values.OfType<IHasActiveWork>().Any(vm => vm.HasActiveWork);
 
+    /// <summary>« Ouvrir avec Faucon Convert » depuis l'Explorateur : ouvre
+    /// sur Convertir avec le(s) fichier(s) déjà ajoutés.</summary>
+    public void OpenFilesFromExplorer(IEnumerable<string> paths)
+    {
+        Navigate(NavigationItem.Convert);
+        if (_screenViewModels[NavigationItem.Convert] is ConvertViewModel vm)
+        {
+            _ = vm.AddVideosAsync(paths);
+        }
+    }
+
     [RelayCommand]
     private void Navigate(NavigationItem item)
     {

@@ -168,3 +168,87 @@ jobs:
             launch-stderr.log
           retention-days: 30
           if-no-files-found: ignore
+
+      - name: Installer Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Fabriquer l'installateur (Inno Setup)
+        run: iscc installer\FauconConvert.iss
+
+      - name: Publier l'installateur
+        uses: actions/upload-artifact@v7
+        with:
+          name: FauconConvert-Setup
+          path: build/installer/FauconConvert-Setup-*.exe
+          retention-days: 30
+
+      - name: Installer silencieusement et essayer sur une install propre
+        shell: pwsh
+        run: |
+          $Setup = Get-ChildItem "build\installer\FauconConvert-Setup-*.exe" | Select-Object -First 1
+          Write-Host "Installation silencieuse de $($Setup.Name)..."
+          $installProc = Start-Process -FilePath $Setup.FullName `
+            -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=install.log" `
+            -PassThru -Wait
+          if ($installProc.ExitCode -ne 0) {
+            Write-Host "::error::L'installateur a échoué (code $($installProc.ExitCode))."
+            Get-Content "install.log" -ErrorAction SilentlyContinue
+            exit 1
+          }
+
+          $InstalledExe = "$env:LOCALAPPDATA\Programs\Faucon Convert\FauconConvert.exe"
+          if (-not (Test-Path $InstalledExe)) {
+            Write-Host "::error::Le logiciel installé est introuvable à l'emplacement attendu ($InstalledExe)."
+            exit 1
+          }
+          Write-Host "Installé à $InstalledExe."
+
+          # « Ouvrir avec Faucon Convert » : vérifie que l'association a bien
+          # été créée pour au moins une extension vidéo, sans en faire le
+          # lecteur par défaut (seulement présente dans OpenWithList).
+          $OpenWithKey = "HKCU:\Software\Classes\.mp4\OpenWithList\FauconConvert.exe"
+          if (-not (Test-Path $OpenWithKey)) {
+            Write-Host "::error::L'association « Ouvrir avec Faucon Convert » (.mp4) n'a pas été créée."
+            exit 1
+          }
+          Write-Host "Association « Ouvrir avec » trouvée pour .mp4."
+
+          Write-Host "Lancement du logiciel installé..."
+          $proc = Start-Process -FilePath $InstalledExe -PassThru `
+            -RedirectStandardOutput "install-launch-stdout.log" `
+            -RedirectStandardError "install-launch-stderr.log"
+
+          Start-Sleep -Seconds 6
+          $stillRunning = Get-Process -Id $proc.Id -ErrorAction SilentlyContinue
+          if ($null -eq $stillRunning) {
+            Write-Host "::error::Le logiciel installé s'est arrêté tout seul juste après le lancement."
+            Get-Content "install-launch-stderr.log" -ErrorAction SilentlyContinue
+            exit 1
+          }
+          Write-Host "Le logiciel installé tourne toujours après 6 secondes (PID $($proc.Id))."
+          Stop-Process -Id $proc.Id -Force
+          Start-Sleep -Seconds 1
+
+          Write-Host "Désinstallation silencieuse..."
+          $Uninstaller = "$env:LOCALAPPDATA\Programs\Faucon Convert\unins000.exe"
+          $uninstallProc = Start-Process -FilePath $Uninstaller `
+            -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" `
+            -PassThru -Wait
+          Start-Sleep -Seconds 2
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Faucon Convert\FauconConvert.exe") {
+            Write-Host "::error::Le logiciel est toujours présent après la désinstallation."
+            exit 1
+          }
+          Write-Host "Désinstallation propre confirmée."
+
+      - name: Publier les journaux d'installation
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: install-logs
+          path: |
+            install.log
+            install-launch-stdout.log
+            install-launch-stderr.log
+          retention-days: 30
+          if-no-files-found: ignore

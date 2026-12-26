@@ -4,3 +4,4 @@ obj/
 publish/
 vendor/
 installer/Output/
+build/

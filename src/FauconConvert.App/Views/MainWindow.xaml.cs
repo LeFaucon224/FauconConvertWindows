@@ -19,6 +19,10 @@ public partial class MainWindow : Window
         DataContext = new MainViewModel();
     }
 
+    /// <summary>« Ouvrir avec Faucon Convert » : ouvre sur Convertir avec le
+    /// fichier déjà ajouté.</summary>
+    public void LoadFromCommandLine(string[] args) => ViewModel.OpenFilesFromExplorer(args);
+
     private void OnMinimize(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
 
     private void OnMaximizeRestore(object sender, RoutedEventArgs e)
