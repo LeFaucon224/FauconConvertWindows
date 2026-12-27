@@ -57,7 +57,22 @@ public sealed class FFmpegRunner(string? ffmpegPath = null) : IDisposable
         var stderrLines = new List<string>();
         var stderrLock = new object();
 
-        process.Start();
+        try
+        {
+            process.Start();
+        }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            // Le fichier existe (vérifié plus haut) mais n'a pas pu être
+            // lancé : le cas le plus courant est un antivirus ou le
+            // SmartScreen de Windows qui bloque ffmpeg.exe, un exécutable
+            // non signé, sans le supprimer.
+            throw new FFmpegFailedException(
+                "Windows ou l'antivirus a empêché FFmpeg de se lancer. Dans Windows Defender, " +
+                "ouvrez « Protection contre les virus et menaces » › « Historique des protections » " +
+                $"et autorisez ffmpeg.exe, puis réessayez.\n\nDétails techniques : {ex.Message}");
+        }
+
         _jobObject.Assign(process.Handle);
 
         var stderrTask = Task.Run(async () =>

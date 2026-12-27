@@ -17,6 +17,23 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = new MainViewModel();
+        CenterOnWorkArea();
+    }
+
+    /// <summary>Centre la fenêtre nous-mêmes : WindowStartupLocation="CenterScreen"
+    /// combiné à WindowChrome place la fenêtre trop haut (la barre de titre
+    /// personnalisée se retrouve au-dessus de l'écran visible) sur certains
+    /// PC à une échelle Windows différente de 100 % (125 %, 150 %…).
+    /// SystemParameters.WorkArea tient déjà compte de l'échelle, donc ce
+    /// calcul reste correct quelle que soit la mise à l'échelle.</summary>
+    private void CenterOnWorkArea()
+    {
+        var workArea = SystemParameters.WorkArea;
+        var left = workArea.Left + ((workArea.Width - Width) / 2);
+        var top = workArea.Top + ((workArea.Height - Height) / 2);
+
+        Left = Math.Max(workArea.Left, left);
+        Top = Math.Max(workArea.Top, top);
     }
 
     /// <summary>« Ouvrir avec Faucon Convert » : ouvre sur Convertir avec le

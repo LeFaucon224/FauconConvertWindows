@@ -9,7 +9,7 @@
         Width="1280" Height="800"
         MinWidth="1040" MinHeight="680"
         Background="{DynamicResource FcWindowBackground}"
-        WindowStartupLocation="CenterScreen"
+        WindowStartupLocation="Manual"
         StateChanged="Window_StateChanged"
         Closing="Window_Closing"
         PreviewKeyDown="Window_PreviewKeyDown">
