@@ -85,7 +85,19 @@ public partial class ConvertViewModel : ObservableObject, IHasActiveWork, IShort
                 OnPropertyChanged(nameof(Resolution));
                 OnPropertyChanged(nameof(VideoCodec));
                 OnPropertyChanged(nameof(UseDirectCopyWhenPossible));
+                ApplyToIdleJobs();
             }
+        }
+    }
+
+    /// <summary>RG : le format choisi à droite s'applique aux vidéos déjà
+    /// ajoutées (pas celles déjà en cours ou terminées) — sinon changer de
+    /// format après avoir ajouté une vidéo n'avait aucun effet dessus.</summary>
+    private void ApplyToIdleJobs()
+    {
+        foreach (var jobViewModel in Jobs.Where(j => j.IsIdle))
+        {
+            jobViewModel.UpdateOperation(new ConversionOperation.Convert(SharedPreset));
         }
     }
 
