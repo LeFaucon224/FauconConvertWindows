@@ -1,5 +1,8 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using System.Windows;
+using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FauconConvert.App.Services;
@@ -13,12 +16,16 @@ namespace FauconConvert.App.ViewModels;
 
 public partial class TrimViewModel : ObservableObject, IHasActiveWork, IShortcutHandler
 {
+    private const int ThumbnailCount = 12;
+
     private static readonly string[] AcceptedExtensions =
         [".mov", ".mp4", ".m4v", ".mkv", ".avi", ".webm", ".flv", ".wmv", ".3gp", ".mpg", ".mpeg", ".ts"];
 
     private readonly FFprobeService _ffprobe = new();
     private readonly JobQueue _queue;
     private Guid? _currentJobId;
+
+    public ObservableCollection<BitmapImage> Thumbnails { get; } = [];
 
     public TrimViewModel()
     {
@@ -41,6 +48,9 @@ public partial class TrimViewModel : ObservableObject, IHasActiveWork, IShortcut
 
     [ObservableProperty]
     private bool isProbing;
+
+    [ObservableProperty]
+    private bool isGeneratingThumbnails;
 
     [ObservableProperty]
     private string? errorMessage;
@@ -129,6 +139,7 @@ public partial class TrimViewModel : ObservableObject, IHasActiveWork, IShortcut
         ErrorMessage = null;
         IsProbing = true;
         ConversionState = null;
+        Thumbnails.Clear();
 
         try
         {
@@ -136,19 +147,50 @@ public partial class TrimViewModel : ObservableObject, IHasActiveWork, IShortcut
             SourceFile = file;
             TrimStart = 0;
             TrimEnd = file.Duration;
+            IsProbing = false;
+
+            await GenerateThumbnailsAsync();
         }
         catch (FFprobeNotFoundException)
         {
             ErrorMessage = "FFmpeg n'est pas encore inclus dans cette version de test.";
+            IsProbing = false;
         }
         catch
         {
             ErrorMessage = "Ce fichier est illisible ou incomplet.";
-        }
-        finally
-        {
             IsProbing = false;
         }
+    }
+
+    private async Task GenerateThumbnailsAsync()
+    {
+        if (SourceFile is not { } source)
+        {
+            return;
+        }
+
+        IsGeneratingThumbnails = true;
+        var thumbnails = await ThumbnailGenerator.GenerateThumbnailsAsync(source.Path, source.Duration, ThumbnailCount);
+        Thumbnails.Clear();
+        foreach (var bytes in thumbnails)
+        {
+            Thumbnails.Add(ToBitmapImage(bytes));
+        }
+
+        IsGeneratingThumbnails = false;
+    }
+
+    private static BitmapImage ToBitmapImage(byte[] jpegBytes)
+    {
+        using var stream = new MemoryStream(jpegBytes);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.StreamSource = stream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
     }
 
     [RelayCommand]

@@ -21,6 +21,7 @@
             <conv:InverseNullToVisibilityConverter x:Key="InverseNullToVisibilityConverter"/>
             <conv:EnumToBoolConverter x:Key="EnumToBoolConverter"/>
             <conv:PeakToHeightConverter x:Key="PeakToHeightConverter"/>
+            <conv:SecondsToTimeStringConverter x:Key="SecondsToTimeStringConverter"/>
 
             <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}">
                 <views:PlaceholderView/>
